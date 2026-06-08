@@ -19,7 +19,7 @@
 
 ### 1.3 核心功能（第一版必须）
 
-1. **富内容编���器** — Markdown/富文本编辑器，支持代码块、数学公式、嵌入图片
+1. **富内容编辑器** — Markdown/富文本编辑器，支持代码块、数学公式、嵌入图片
 2. **知识组织与搜索** — 树状目录、多级分类、标签体系、全文搜索、语义搜索
 3. **知识图谱与关联** — 可视化知识图谱、节点关联、自动发现知识联系
 4. **协作与分享** — 多人编辑、评论、分享、权限管理
@@ -261,7 +261,7 @@ knowledge-management-system/
 |------|------|------|------|
 | id | UUID | PK | 主键 |
 | provider_id | UUID | FK → ai_providers, NOT NULL | 所属提供商 |
-| model_id | VARCHAR(100) | NOT NULL | 模�� ID |
+| model_id | VARCHAR(100) | NOT NULL | 模型 ID |
 | display_name | VARCHAR(100) | | 显示名称 |
 | model_type | ENUM | NOT NULL | chat / embedding / multimodal |
 | is_available | BOOLEAN | DEFAULT true | 是否可用 |
