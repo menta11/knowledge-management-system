@@ -1,0 +1,151 @@
+import uuid
+
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.api.deps import get_db
+from app.core.dependencies import get_current_user
+from app.models.document import DocumentVersion, Favorite
+from app.models.user import User
+from app.schemas.document import (
+    DocumentCreate,
+    DocumentListResponse,
+    DocumentResponse,
+    DocumentUpdate,
+    VersionResponse,
+)
+from app.services import document_service
+
+router = APIRouter(prefix="/documents", tags=["documents"])
+
+
+@router.get("", response_model=DocumentListResponse)
+async def list_docs(
+    page: int = Query(1, ge=1),
+    page_size: int = Query(20, ge=1, le=100),
+    content_type: str | None = None,
+    sort_by: str = "created_at",
+    order: str = "desc",
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    docs, total = await document_service.list_documents(
+        db, current_user.id, page, page_size, content_type, sort_by=sort_by, order=order
+    )
+    return DocumentListResponse(total=total, items=docs, page=page, page_size=page_size)
+
+
+@router.post("", response_model=DocumentResponse, status_code=status.HTTP_201_CREATED)
+async def create_doc(
+    data: DocumentCreate,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    doc = await document_service.create_document(db, current_user.id, data.model_dump())
+    return doc
+
+
+@router.get("/tree")
+async def get_tree(
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    docs, _ = await document_service.list_documents(db, current_user.id, page_size=1000)
+    nodes = {
+        str(d.id): {"id": str(d.id), "title": d.title, "parent_id": str(d.parent_id) if d.parent_id else None, "children": []}
+        for d in docs
+    }
+    roots = []
+    for n in nodes.values():
+        pid = n["parent_id"]
+        if pid and pid in nodes:
+            nodes[pid]["children"].append(n)
+        else:
+            roots.append(n)
+    return roots
+
+
+@router.get("/{doc_id}", response_model=DocumentResponse)
+async def get_doc(
+    doc_id: uuid.UUID,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    doc = await document_service.get_document(db, doc_id)
+    if not doc:
+        raise HTTPException(status_code=404, detail="Document not found")
+    return doc
+
+
+@router.put("/{doc_id}", response_model=DocumentResponse)
+async def update_doc(
+    doc_id: uuid.UUID,
+    data: DocumentUpdate,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    doc = await document_service.get_document(db, doc_id)
+    if not doc or doc.owner_id != current_user.id:
+        raise HTTPException(status_code=404, detail="Document not found")
+    return await document_service.update_document(db, doc, data.model_dump(exclude_unset=True))
+
+
+@router.delete("/{doc_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_doc(
+    doc_id: uuid.UUID,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    doc = await document_service.get_document(db, doc_id)
+    if not doc or doc.owner_id != current_user.id:
+        raise HTTPException(status_code=404, detail="Document not found")
+    await document_service.soft_delete_document(db, doc)
+
+
+@router.get("/{doc_id}/versions", response_model=list[VersionResponse])
+async def list_versions(
+    doc_id: uuid.UUID,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    return await document_service.get_versions(db, doc_id)
+
+
+@router.get("/{doc_id}/versions/{version_num}", response_model=VersionResponse)
+async def get_version(
+    doc_id: uuid.UUID,
+    version_num: int,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    result = await db.execute(
+        select(DocumentVersion).where(
+            DocumentVersion.document_id == doc_id,
+            DocumentVersion.version_number == version_num,
+        )
+    )
+    version = result.scalar_one_or_none()
+    if not version:
+        raise HTTPException(status_code=404, detail="Version not found")
+    return version
+
+
+@router.post("/{doc_id}/favorite")
+async def toggle_favorite(
+    doc_id: uuid.UUID,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    result = await db.execute(
+        select(Favorite).where(Favorite.user_id == current_user.id, Favorite.document_id == doc_id)
+    )
+    existing = result.scalar_one_or_none()
+    if existing:
+        await db.delete(existing)
+        await db.commit()
+        return {"favorited": False}
+    fav = Favorite(user_id=current_user.id, document_id=doc_id)
+    db.add(fav)
+    await db.commit()
+    return {"favorited": True}
