@@ -103,6 +103,46 @@ knowledge-management-system/
 - knowledge_edges 加权有向图实现知识关联
 - document_versions 独立表保存完整版本历史
 
+## API 设计
+
+### 认证机制
+
+- **双 Token**：access_token（30分钟） + refresh_token（7天，httpOnly Cookie）
+- 前端自动拦截 401 并静默刷新，用户无感知
+- 只有连续 7 天未访问系统才需重新登录
+
+### 分享权限（4 级递增）
+
+| 权限 | 查看 | 评论 | 编辑 | 分享/删除 |
+|------|:---:|:---:|:---:|:---:|
+| view | ✅ | ❌ | ❌ | ❌ |
+| comment | ✅ | ✅ | ❌ | ❌ |
+| edit | ✅ | ✅ | ✅ | ❌ |
+| admin | ✅ | ✅ | ✅ | ✅ |
+
+### 端点总览（7 模块，42 端点）
+
+**认证 `/api/v1/auth`（6个）：** register, login, refresh, me(GET/PUT), change-password
+
+**文档 `/api/v1/documents`（9个）：** 列表, 创建, 详情, 更新, 删除, 版本列表, 特定版本, 收藏/取消, 树状目录
+
+**标签 `/api/v1/tags`（5个）：** 列表, 创建, 更新, 删除, 标签下文档
+
+**AI `/api/v1/ai`（10个）：** 对话列表, 创建对话, 删除对话, 消息历史, 发送消息(SSE流式), 总结文档, 生成标签, 对比文档, 发现关联, 可用模型列表
+
+**图谱 `/api/v1/graph`（6个）：** 全图数据, 节点详情, 创建边, 更新边, 删除边, 统计
+
+**协作 `/api/v1/collaboration`（9个）：** 分享, 文档分享列表, 修改权限, 取消分享, 分享给我的, 评论列表, 添加评论, 编辑评论, 删除评论
+
+**搜索 `/api/v1/search`（4个）：** 全文搜索, 语义搜索, 自动补全, 最近访问
+
+### 通用约定
+
+- 分页：`?page=1&page_size=20`，返回 `{total, items, page, page_size}`
+- 排序：`?sort_by=created_at&order=desc`
+- 筛选：`?content_type=note&tag=AI`
+- 认证头：`Authorization: Bearer {access_token}`
+
 ## 开发约定
 
 - Git 用户：menta11 <2696390864@qq.com>
@@ -110,4 +150,4 @@ knowledge-management-system/
 
 ---
 
-> 此文件随设计进度同步更新，最后更新：数据库设计确认
+> 此文件随设计进度同步更新，最后更新：API 接口设计确认
