@@ -197,4 +197,4 @@ knowledge-management-system/
 
 ---
 
-> 此文件随设计进度同步更新，最后更新：前端架构 + AI集成 + 数据库变更确认
+> 此文件随设计进度同步更新，最后更新：完整设计文档已编写（docs/superpowers/specs/2026-06-08-kms-design.md）
