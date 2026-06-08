@@ -1,0 +1,19 @@
+:root {
+  --color-primary: #3b82f6;
+  --color-primary-hover: #2563eb;
+  --color-bg: #ffffff;
+  --color-bg-sidebar: #f8f9fa;
+  --color-bg-panel: #fafafa;
+  --color-bg-hover: #f3f4f6;
+  --color-text-primary: #1f2937;
+  --color-text-secondary: #6b7280;
+  --color-text-muted: #9ca3af;
+  --color-border: #e5e7eb;
+  --color-success: #22c55e;
+  --color-danger: #ef4444;
+  --sidebar-width: 88px;
+  --topbar-height: 56px;
+  --ai-panel-width: 300px;
+  --radius-card: 10px;
+  --radius-btn: 8px;
+}
