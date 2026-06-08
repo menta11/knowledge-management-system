@@ -1,4 +1,6 @@
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, Outlet } from 'react-router-dom';
+import { App as AntApp, ConfigProvider } from 'antd';
+import zhCN from 'antd/locale/zh_CN';
 import AppLayout from './layouts/AppLayout';
 import AuthLayout from './layouts/AuthLayout';
 import KnowledgeBase from './pages/KnowledgeBase';
@@ -12,32 +14,71 @@ import Shared from './pages/Shared';
 import Settings from './pages/Settings';
 import Login from './pages/Login';
 import Register from './pages/Register';
+import { useAuthStore } from './store/authStore';
 import './styles/tokens.css';
+
+/** 需要登录才能访问的路由 */
+function ProtectedRoute() {
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+  if (!isAuthenticated) {
+    return <Navigate to="/login" replace />;
+  }
+  return <Outlet />;
+}
+
+/** 已登录用户访问登录/注册页时重定向 */
+function GuestRoute() {
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+  if (isAuthenticated) {
+    return <Navigate to="/documents" replace />;
+  }
+  return <Outlet />;
+}
 
 function App() {
   return (
-    <BrowserRouter>
-      <Routes>
-        <Route element={<AppLayout />}>
-          <Route path="/" element={<Navigate to="/documents" replace />} />
-          <Route path="/documents" element={<KnowledgeBase />} />
-          <Route path="/documents/:id" element={<DocumentEditor />} />
-          <Route path="/ai" element={<AIChat />} />
-          <Route path="/ai/:conversationId" element={<AIChat />} />
-          <Route path="/tags" element={<Tags />} />
-          <Route path="/tags/:id" element={<Tags />} />
-          <Route path="/favorites" element={<Favorites />} />
-          <Route path="/recent" element={<Recent />} />
-          <Route path="/graph" element={<KnowledgeGraph />} />
-          <Route path="/shared" element={<Shared />} />
-          <Route path="/settings" element={<Settings />} />
-        </Route>
-        <Route element={<AuthLayout />}>
-          <Route path="/login" element={<Login />} />
-          <Route path="/register" element={<Register />} />
-        </Route>
-      </Routes>
-    </BrowserRouter>
+    <ConfigProvider
+      locale={zhCN}
+      theme={{
+        token: {
+          colorPrimary: '#3b82f6',
+          borderRadius: 8,
+          colorLink: '#3b82f6',
+        },
+      }}
+    >
+      <AntApp>
+        <BrowserRouter>
+          <Routes>
+            {/* 需要认证的路由 */}
+            <Route element={<ProtectedRoute />}>
+              <Route element={<AppLayout />}>
+                <Route path="/" element={<Navigate to="/documents" replace />} />
+                <Route path="/documents" element={<KnowledgeBase />} />
+                <Route path="/documents/:id" element={<DocumentEditor />} />
+                <Route path="/ai" element={<AIChat />} />
+                <Route path="/ai/:conversationId" element={<AIChat />} />
+                <Route path="/tags" element={<Tags />} />
+                <Route path="/tags/:id" element={<Tags />} />
+                <Route path="/favorites" element={<Favorites />} />
+                <Route path="/recent" element={<Recent />} />
+                <Route path="/graph" element={<KnowledgeGraph />} />
+                <Route path="/shared" element={<Shared />} />
+                <Route path="/settings" element={<Settings />} />
+              </Route>
+            </Route>
+
+            {/* 游客路由：已登录时重定向 */}
+            <Route element={<GuestRoute />}>
+              <Route element={<AuthLayout />}>
+                <Route path="/login" element={<Login />} />
+                <Route path="/register" element={<Register />} />
+              </Route>
+            </Route>
+          </Routes>
+        </BrowserRouter>
+      </AntApp>
+    </ConfigProvider>
   );
 }
 

@@ -1,3 +1,278 @@
+import { useEffect, useState, useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { Button, Modal, Form, Input, Select, Pagination, App, Avatar } from 'antd';
+import { PlusOutlined, AppstoreOutlined, UnorderedListOutlined } from '@ant-design/icons';
+import { useDocumentStore } from '../store/documentStore';
+import { useAuthStore } from '../store/authStore';
+import TopBar from '../components/TopBar';
+import DocCard from '../components/DocCard';
+import AIPanel from '../components/AIPanel';
+
+const CONTENT_TYPES = [
+  { key: '', label: '全部' },
+  { key: 'note', label: '笔记' },
+  { key: 'ai_chat', label: 'AI 对话' },
+  { key: 'markdown', label: 'Markdown' },
+  { key: 'rich_text', label: '富文本' },
+];
+
 export default function KnowledgeBase() {
-  return <div style={{ padding: 24 }}><h1>知识库</h1><p>文档列表将在这里展示</p></div>;
+  const navigate = useNavigate();
+  const { message: messageApi } = App.useApp();
+  const user = useAuthStore((s) => s.user);
+
+  const {
+    documents, total, loading, filters, page, pageSize, viewMode,
+    fetchDocuments, setFilters, setPage, setViewMode, createDocument, toggleFavorite,
+  } = useDocumentStore();
+
+  const [searchValue, setSearchValue] = useState('');
+  const [createModalOpen, setCreateModalOpen] = useState(false);
+  const [createForm] = Form.useForm();
+  const [creating, setCreating] = useState(false);
+
+  useEffect(() => {
+    fetchDocuments();
+  }, []);
+
+  // 搜索防抖
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      if (searchValue !== (filters.search || '')) {
+        setFilters({ search: searchValue || undefined });
+      }
+    }, 400);
+    return () => clearTimeout(timer);
+  }, [searchValue]);
+
+  const handleCreateDocument = useCallback(async () => {
+    try {
+      const values = await createForm.validateFields();
+      setCreating(true);
+      const doc = await createDocument(values);
+      setCreateModalOpen(false);
+      createForm.resetFields();
+      messageApi.success('文档创建成功');
+      navigate(`/documents/${doc.id}`);
+    } catch (err: unknown) {
+      if (err && typeof err === 'object' && 'errorFields' in err) return;
+      messageApi.error('创建失败');
+    } finally {
+      setCreating(false);
+    }
+  }, [createForm, createDocument, navigate, messageApi]);
+
+  const getLastUpdatedText = () => {
+    if (documents.length === 0) return '';
+    const latest = documents.reduce((a, b) =>
+      (a.updated_at || '') > (b.updated_at || '') ? a : b
+    );
+    if (!latest.updated_at) return '';
+    const diff = Date.now() - new Date(latest.updated_at).getTime();
+    const hours = Math.floor(diff / 3600000);
+    if (hours < 1) return '刚刚';
+    if (hours < 24) return `${hours} 小时前`;
+    const days = Math.floor(hours / 24);
+    return `${days} 天前`;
+  };
+
+  return (
+    <>
+      {/* 顶部栏 */}
+      <TopBar
+        title="Knowledge Base"
+        searchPlaceholder="搜索知识、文档、标签..."
+        searchValue={searchValue}
+        onSearch={setSearchValue}
+        actions={
+          <>
+            <Button
+              type="primary"
+              icon={<PlusOutlined />}
+              onClick={() => setCreateModalOpen(true)}
+              style={{ borderRadius: 8 }}
+            >
+              新建文档
+            </Button>
+            <Avatar
+              size={32}
+              style={{ background: '#e0e7ff', color: '#4f46e5', fontWeight: 600, fontSize: 13 }}
+            >
+              {user?.username?.[0]?.toUpperCase() || 'U'}
+            </Avatar>
+          </>
+        }
+      />
+
+      {/* 主内容区：文档列表 + AI 面板 */}
+      <div style={{ flex: 1, display: 'flex', overflow: 'hidden' }}>
+        {/* 文档列表区 */}
+        <div style={{ flex: 1, padding: 24, overflowY: 'auto' }}>
+          {/* 标题 */}
+          <div style={{ marginBottom: 20 }}>
+            <h2 style={{ fontSize: 20, fontWeight: 700, marginBottom: 4 }}>知识库</h2>
+            <p style={{ fontSize: 13, color: 'var(--color-text-muted)' }}>
+              共 {total} 篇文档
+              {getLastUpdatedText() && ` · 最近更新于 ${getLastUpdatedText()}`}
+            </p>
+          </div>
+
+          {/* 过滤标签 + 视图切换 */}
+          <div style={{ display: 'flex', alignItems: 'center', marginBottom: 20 }}>
+            <div style={{ display: 'flex', gap: 6 }}>
+              {CONTENT_TYPES.map((ct) => (
+                <button
+                  key={ct.key}
+                  onClick={() => setFilters({ content_type: ct.key || undefined })}
+                  style={{
+                    padding: '5px 14px', borderRadius: 20, fontSize: 12,
+                    cursor: 'pointer', border: 'none', transition: 'all 0.15s',
+                    background: (filters.content_type || '') === ct.key ? 'var(--color-primary)' : 'var(--color-bg-hover)',
+                    color: (filters.content_type || '') === ct.key ? '#fff' : 'var(--color-text-secondary)',
+                  }}
+                >
+                  {ct.label}
+                </button>
+              ))}
+            </div>
+            <div style={{
+              display: 'flex', gap: 2, background: 'var(--color-bg-hover)',
+              borderRadius: 6, padding: 2, marginLeft: 'auto',
+            }}>
+              <button
+                onClick={() => setViewMode('list')}
+                style={{
+                  padding: '4px 8px', borderRadius: 4, fontSize: 12, cursor: 'pointer',
+                  border: 'none', background: viewMode === 'list' ? '#fff' : 'none',
+                  color: viewMode === 'list' ? 'var(--color-text-primary)' : 'var(--color-text-muted)',
+                  boxShadow: viewMode === 'list' ? '0 1px 2px rgba(0,0,0,0.05)' : 'none',
+                }}
+              >
+                <UnorderedListOutlined /> 列表
+              </button>
+              <button
+                onClick={() => setViewMode('grid')}
+                style={{
+                  padding: '4px 8px', borderRadius: 4, fontSize: 12, cursor: 'pointer',
+                  border: 'none', background: viewMode === 'grid' ? '#fff' : 'none',
+                  color: viewMode === 'grid' ? 'var(--color-text-primary)' : 'var(--color-text-muted)',
+                  boxShadow: viewMode === 'grid' ? '0 1px 2px rgba(0,0,0,0.05)' : 'none',
+                }}
+              >
+                <AppstoreOutlined /> 网格
+              </button>
+            </div>
+          </div>
+
+          {/* 文档卡片列表 / 网格 */}
+          {loading ? (
+            <div style={{ textAlign: 'center', padding: 60, color: 'var(--color-text-muted)' }}>
+              加载中...
+            </div>
+          ) : documents.length === 0 ? (
+            <div style={{
+              textAlign: 'center', padding: 60, color: 'var(--color-text-muted)',
+            }}>
+              <div style={{ fontSize: 48, marginBottom: 16 }}>📭</div>
+              <div style={{ fontSize: 16, fontWeight: 500, marginBottom: 8, color: 'var(--color-text-secondary)' }}>
+                暂无文档
+              </div>
+              <div style={{ fontSize: 13, marginBottom: 20 }}>
+                点击上方「新建文档」开始你的知识管理之旅
+              </div>
+              <Button
+                type="primary"
+                icon={<PlusOutlined />}
+                onClick={() => setCreateModalOpen(true)}
+              >
+                新建文档
+              </Button>
+            </div>
+          ) : viewMode === 'grid' ? (
+            <div style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))',
+              gap: 12,
+            }}>
+              {documents.map((doc) => (
+                <DocCard
+                  key={doc.id}
+                  document={doc}
+                  viewMode="grid"
+                  onClick={(id) => navigate(`/documents/${id}`)}
+                  onToggleFavorite={toggleFavorite}
+                />
+              ))}
+            </div>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              {documents.map((doc) => (
+                <DocCard
+                  key={doc.id}
+                  document={doc}
+                  viewMode="list"
+                  onClick={(id) => navigate(`/documents/${id}`)}
+                  onToggleFavorite={toggleFavorite}
+                />
+              ))}
+            </div>
+          )}
+
+          {/* 分页 */}
+          {total > pageSize && (
+            <div style={{
+              display: 'flex', justifyContent: 'center',
+              marginTop: 20, paddingTop: 16,
+              borderTop: '1px solid var(--color-bg-hover)',
+            }}>
+              <Pagination
+                current={page}
+                pageSize={pageSize}
+                total={total}
+                onChange={(p) => setPage(p)}
+                showSizeChanger={false}
+                size="small"
+              />
+            </div>
+          )}
+        </div>
+
+        {/* 右侧 AI 面板 */}
+        <AIPanel
+          onQuickPrompt={(text) => {
+            messageApi.info(`AI 功能暂未接入模型：${text}`);
+          }}
+        />
+      </div>
+
+      {/* 新建文档 Modal */}
+      <Modal
+        title="新建文档"
+        open={createModalOpen}
+        onOk={handleCreateDocument}
+        onCancel={() => { setCreateModalOpen(false); createForm.resetFields(); }}
+        okText="创建"
+        cancelText="取消"
+        confirmLoading={creating}
+        destroyOnClose
+      >
+        <Form form={createForm} layout="vertical" style={{ marginTop: 16 }}>
+          <Form.Item
+            name="title"
+            label="文档标题"
+            rules={[{ required: true, message: '请输入文档标题' }]}
+          >
+            <Input placeholder="给文档起个名字" />
+          </Form.Item>
+          <Form.Item name="content_type" label="文档类型" initialValue="note">
+            <Select options={[
+              { value: 'note', label: '📝 笔记' },
+              { value: 'markdown', label: '📋 Markdown' },
+              { value: 'rich_text', label: '📄 富文本' },
+            ]} />
+          </Form.Item>
+        </Form>
+      </Modal>
+    </>
+  );
 }

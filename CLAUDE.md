@@ -4,15 +4,48 @@
 
 全能型知识管理系统，集个人知识库、团队协作、知识图谱、AI 智能助手于一体。小规模使用场景（非 SaaS），前后端分离架构。
 
+## 开发命令
+
+```bash
+# 本地开发（推荐）
+
+# 1. 配置环境变量
+cp backend/.env.example backend/.env
+
+# 2. 创建数据库（PostgreSQL 已安装并运行）
+#    在 psql 中执行：
+#    CREATE USER kms_user WITH PASSWORD 'kms_password';
+#    CREATE DATABASE kms OWNER kms_user;
+
+# 3. 安装后端依赖 + 数据库迁移
+cd backend
+pip install -r requirements.txt
+alembic revision --autogenerate -m "描述"
+alembic upgrade head
+
+# 4. 启动后端
+uvicorn app.main:app --reload --port 8000
+# 后端 API 文档：http://localhost:8000/docs
+# 健康检查：http://localhost:8000/health
+
+# 5. 启动前端（另一个终端）
+cd frontend && npm install && npm run dev
+# 前端：http://localhost:5173（Vite 代理 /api → localhost:8000）
+
+# Docker Compose（备选，需要 Docker 环境）
+docker compose up -d
+docker compose exec backend alembic upgrade head
+```
+
 ## 技术栈
 
-- **前端：** React 18 + TypeScript + Vite + Ant Design
-- **后端：** Python 3.11+ / FastAPI
-- **数据库：** PostgreSQL（含 pgvector 扩展、全文搜索）
-- **���存：** Redis
+- **前端：** React 19 + TypeScript + Vite + Ant Design 6
+- **后端：** Python 3.12 / FastAPI
+- **数据库：** PostgreSQL（全文搜索；pgvector 未安装，语义搜索暂不可用）
+- **缓存：** Redis（已配置但未使用）
 - **ORM：** SQLAlchemy 2.0 + Alembic 迁移
 - **AI：** 多模型支持（OpenAI / Claude / 本地模型统一接口）
-- **认证：** JWT
+- **认证：** JWT + bcrypt
 
 ## 架构决策
 
@@ -28,22 +61,22 @@
 knowledge-management-system/
 ├── frontend/                  # React SPA
 │   └── src/
-│       ├── api/               # API 请求封装
-│       ├── components/        # 通用组件
+│       ├── api/               # API 请求封装（8 模块 + Axios 拦截器）
+│       ├── components/        # 通用组件（DocCard/TopBar/TagPill/AIPanel/editor/settings）
 │       ├── hooks/             # 自定义 Hooks
-│       ├── layouts/           # 布局组件
-│       ├── pages/             # 页面组件
-│       ├── store/             # 状态��理
-│       ├── styles/            # 全局样式
-│       ├── types/             # TypeScript 类型定义
+│       ├── layouts/           # 布局组件（AppLayout/AuthLayout）
+│       ├── pages/             # 页面组件（9 个完整业务页 + Login/Register）
+│       ├── store/             # 状态管理（authStore/documentStore/aiStore）
+│       ├── styles/            # Design Tokens
+│       ├── types/             # TypeScript 类型定义（9 文件）
 │       └── utils/             # 工具函数
 ├── backend/
 │   └── app/
 │       ├── core/              # 核心配置（DB、安全、依赖注入）
-│       ├── models/            # SQLAlchemy ORM 模型
+│       ├── models/            # SQLAlchemy ORM 模型（13 张表）
 │       ├── schemas/           # Pydantic 请求/响应模型
-│       ├── api/v1/            # API 路由（按模块）
-│       ├── services/          # 业务逻辑层
+│       ├── api/v1/            # API 路由（按模块，8 个路由文件）
+│       ├── services/          # 业务逻辑层（7 个 service）
 │       └── main.py            # FastAPI 入口
 ├── migrations/                # Alembic 数据库迁移
 ├── docs/                      # 设计文档
@@ -82,11 +115,11 @@ knowledge-management-system/
 ### 前端技术选型
 
 - 状态管理：Zustand
-- 路由：React Router v6
+- 路由：React Router v7
 - HTTP：Axios + 拦截器（自动刷新 token）
 - 编辑器：Tiptap（ProseMirror 内核）
 - 图谱：react-force-graph-2d
-- UI 库：Ant Design 5
+- UI 库：Ant Design 6
 
 ## 数据库设计（PostgreSQL）
 
@@ -95,18 +128,20 @@ knowledge-management-system/
 | 表名 | 说明 | 关键字段 |
 |------|------|----------|
 | `users` | 用户信息与认证 | id, username(UQ), email(UQ), hashed_password, avatar_url, is_active, **preferences(JSONB)** |
-| `documents` | 文档核心表 | id, owner_id(FK→users), title, content(TEXT), content_type(ENUM), summary, parent_id(FK→self), is_public, version, embedding(VECTOR) |
+| `documents` | 文档核心表 | id, owner_id(FK→users), title, content(TEXT), content_type(ENUM), summary, parent_id(FK→self), is_public, version |
 | `document_versions` | 文档版本历史 | id, document_id(FK), version_number, title, content, change_summary, created_by(FK→users) |
 | `tags` | 标签（动态，AI生成） | id, name(UQ), color, description, usage_count |
 | `document_tags` | 文档-标签关联（多对多） | document_id(FK), tag_id(FK) |
 | `favorites` | 用户收藏（多对多） | user_id(FK), document_id(FK) |
 | `knowledge_edges` | 知识图谱边 | id, source_id(FK→docs), target_id(FK→docs), relation_type(ENUM), weight, description |
-| **`ai_providers`** | **AI 提供商配置** | id, name, provider_type, api_key(加密), base_url, is_enabled, default_model, default_embedding_model, temperature, max_tokens, extra_config(JSONB) |
-| **`ai_provider_models`** | **提供商可用模型** | id, provider_id(FK→ai_providers), model_id, display_name, model_type(ENUM), is_available, last_checked_at |
-| `ai_conversations` | AI对话会话 | id, user_id(FK→users), title, **provider_id(FK→ai_providers)**, model_name |
+| `ai_providers` | AI 提供商配置 | id, name, provider_type, api_key(加密), base_url, is_enabled, default_model, temperature, max_tokens, extra_config(JSONB) |
+| `ai_provider_models` | 提供商可用模型 | id, provider_id(FK→ai_providers), model_id, display_name, model_type(ENUM), is_available |
+| `ai_conversations` | AI对话会话 | id, user_id(FK→users), title, provider_id(FK→ai_providers), model_name |
 | `ai_messages` | AI对话消息 | id, conversation_id(FK), role(ENUM), content, tokens_used |
 | `document_shares` | 文档分享权限 | id, document_id(FK), shared_by(FK), shared_with(FK), permission(ENUM), expires_at |
 | `comments` | 文档评论（支持嵌套） | id, document_id(FK), user_id(FK), parent_id(FK→self), content |
+
+> **注意：** `documents.embedding` 列（pgvector VECTOR(1536)）暂时注释，等安装 pgvector 扩展后启用。
 
 ### ENUM 类型
 
@@ -120,7 +155,7 @@ knowledge-management-system/
 
 - 标签为 VARCHAR 动态字符串，由 AI 分析文档后自动生成，非 ENUM
 - documents.parent_id 自引用实现树状目录
-- documents.embedding 使用 pgvector 支持语义搜索
+- documents.embedding 使用 pgvector 支持语义搜索（暂未安装）
 - knowledge_edges 加权有向图实现知识关联
 - document_versions 独立表保存完整版本历史
 - ai_providers 存储加密 API Key，UI 可视化配置，无需手动改 .env
@@ -131,9 +166,9 @@ knowledge-management-system/
 
 ### 认证机制
 
-- **双 Token**：access_token（30分钟） + refresh_token（7天，httpOnly Cookie）
+- **双 Token**：access_token（30分钟） + refresh_token（7天）
 - 前端自动拦截 401 并静默刷新，用户无感知
-- 只有连续 7 天未访问系统才需重新登录
+- 密码哈希：直接使用 bcrypt（非 passlib，因 passlib 1.7.4 不兼容 bcrypt 5.x）
 
 ### 分享权限（4 级递增）
 
@@ -144,7 +179,7 @@ knowledge-management-system/
 | edit | ✅ | ✅ | ✅ | ❌ |
 | admin | ✅ | ✅ | ✅ | ✅ |
 
-### 端点总览（7 模块，42 端点）
+### 端点总览（8 模块，~50 端点）
 
 **认证 `/api/v1/auth`（6个）：** register, login, refresh, me(GET/PUT), change-password
 
@@ -160,7 +195,7 @@ knowledge-management-system/
 
 **搜索 `/api/v1/search`（4个）：** 全文搜索, 语义搜索, 自动补全, 最近访问
 
-**设置 `/api/v1/settings`（需新增）：** AI提供商CRUD, 测试连接, 获取模型列表, 用户偏好设置
+**设置 `/api/v1/settings`（6个）：** AI提供商CRUD, 测试连接, 获取模型列表, 用户偏好设置
 
 ### 通用约定
 
@@ -190,6 +225,60 @@ knowledge-management-system/
 
 支持 OpenAI / Anthropic / Google / DeepSeek / Ollama / OpenAI兼容 六种类型，无需改代码
 
+> **注意：** AI 服务端点（对话、总结、生成标签、对比、发现关联、语义搜索、测试连接）当前为占位实现，返回静态数据，尚未接入真实 AI 模型调用。
+
+## 实现状态
+
+### 后端
+
+- ✅ 13 张表 ORM 模型 + 数据库迁移已生成并执行
+- ✅ 8 个路由模块、~50 个端点（完整 CRUD + 版本管理 + 收藏 + 分享 + 评论）
+- ✅ JWT 双 Token 认证（bcrypt 直接调用 + access/refresh）
+- ✅ 全文搜索（PostgreSQL `plainto_tsquery`）
+- ⚠️ AI 服务方法（对话、总结、标签、对比、关联）为占位符
+- ⚠️ 语义搜索、测试连接、获取模型列表为占位符
+- ⚠️ Redis 已配置但未使用
+- ⚠️ documents.embedding 列暂注释（需安装 pgvector）
+
+### 前端
+
+- ✅ 路由 + 布局（AppLayout/Sidebar + AuthLayout）
+- ✅ TypeScript 类型定义（`types/` 目录，与后端 schema 对应）
+- ✅ Axios API 层（`api/` 目录，8 个模块 + 401 自动刷新拦截器）
+- ✅ Vite 代理（`/api` → `http://localhost:8000`）
+- ✅ Zustand 状态管理（authStore + documentStore + aiStore）
+- ✅ 登录注册页面（Ant Design Form + 表单验证）
+- ✅ 路由守卫（ProtectedRoute/GuestRoute）
+- ✅ Ant Design 6 主题配置（主色 `#3b82f6`）
+- ✅ 知识库页面（搜索/筛选/列表网格切换/分页/新建文档/右侧 AI 面板）
+- ✅ 文档编辑器（Tiptap 富文本 + 工具栏 + 标签管理 + 右侧面板 AI/关联/版本 Tab + 自动保存）
+- ✅ AI 对话页面（对话列表 + 消息气泡 + 模型选择 + Enter 发送）
+- ✅ 知识图谱页面（react-force-graph-2d 力导向图 + 浮动工具栏/图例/筛选/节点详情）
+- ✅ 设置页面（AI Provider 配置卡片 + 4 步添加向导 + 测试连接）
+- ✅ 标签页面（标签卡片网格 + 创建/编辑/删除 + 标签下文档列表）
+- ✅ 收藏/最近/分享给我的页面（复用 DocCard 组件）
+- ✅ 共享组件（DocCard / TopBar / TagPill / AIPanel）
+- ✅ Sidebar 增强（用户头像 + 退出登录）
+
+### 已修复的代码问题
+
+- `models/ai_conversation.py` — 缺少 `ForeignKey` 导入
+- `models/ai_provider.py` — 缺少 `ForeignKey`、`Enum` 导入
+- `schemas/search.py` — 缺少 `BaseModel` 导入
+- `requirements.txt` — 缺少 `email-validator`（Pydantic `EmailStr` 依赖）
+- `migrations/env.py` — 缺少模型导入导致 autogenerate 生成空迁移（已添加 `import app.models`）
+- `core/security.py` — passlib 1.7.4 不兼容 bcrypt 5.x，改用 bcrypt 直接调用
+- `models/document.py` — 暂时注释 embedding 列（pgvector 扩展未安装）
+
+## 待实现功能
+
+- **AI 服务实际调用**：替换占位符为真实 OpenAI/Anthropic API 调用（Provider 适配器层 + AI Service 层）
+- **语义搜索**：需要安装 pgvector + embedding 生成管线 + 向量查询
+- **Redis 缓存集成**
+- **SSE 流式对话**：AI 对话消息流式输出
+- **分享与评论功能**：文档分享 Modal + 评论组件（前端 API 已就绪，UI 待补）
+- **文档标签关联**：编辑器中添加/移除标签需对接后端文档-标签关联接口
+
 ## 开发约定
 
 - Git 用户：menta11 <2696390864@qq.com>
@@ -197,4 +286,4 @@ knowledge-management-system/
 
 ---
 
-> 此文件随设计进度同步更新，最后更新：完整设计文档已编写（docs/superpowers/specs/2026-06-08-kms-design.md）
+> 此文件随开发进度同步更新，最后更新：Phase 2 前端 UI 完成 + 注册/登录 bug 修复

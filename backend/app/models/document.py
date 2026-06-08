@@ -1,11 +1,13 @@
 import uuid
 
-from pgvector.sqlalchemy import Vector
 from sqlalchemy import Boolean, Column, DateTime, Enum, Float, ForeignKey, Integer, String, Text, func
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base
+
+# pgvector 暂未安装，embedding 列暂时注释
+# from pgvector.sqlalchemy import Vector
 
 
 class Document(Base):
@@ -20,7 +22,7 @@ class Document(Base):
     parent_id = mapped_column(UUID(as_uuid=True), ForeignKey("documents.id"), nullable=True)
     is_public: Mapped[bool] = mapped_column(Boolean, default=False)
     version: Mapped[int] = mapped_column(Integer, default=1)
-    embedding = mapped_column(Vector(1536), nullable=True)
+    # embedding = mapped_column(Vector(1536), nullable=True)  # 需要 pgvector 扩展
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), onupdate=func.now())
 
