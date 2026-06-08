@@ -70,6 +70,39 @@ knowledge-management-system/
 - 右侧面板：AI 助手（快捷提示 + 对话窗口）
 - 设计风格：简洁现代、蓝白灰主调、卡片式、线性图标
 
+## 数据库设计（PostgreSQL）
+
+### 表清单
+
+| 表名 | 说明 | 关键字段 |
+|------|------|----------|
+| `users` | 用户信息与认证 | id, username(UQ), email(UQ), hashed_password, avatar_url, is_active |
+| `documents` | 文档核心表 | id, owner_id(FK→users), title, content(TEXT), content_type(ENUM), summary, parent_id(FK→self), is_public, version, embedding(VECTOR) |
+| `document_versions` | 文档版本历史 | id, document_id(FK), version_number, title, content, change_summary, created_by(FK→users) |
+| `tags` | 标签（动态，AI生成） | id, name(UQ), color, description, usage_count |
+| `document_tags` | 文档-标签关联（多对多） | document_id(FK), tag_id(FK) |
+| `favorites` | 用户收藏（多对多） | user_id(FK), document_id(FK) |
+| `knowledge_edges` | 知识图谱边 | id, source_id(FK→docs), target_id(FK→docs), relation_type(ENUM), weight, description |
+| `ai_conversations` | AI对话会话 | id, user_id(FK→users), title, model_provider, model_name |
+| `ai_messages` | AI对话消息 | id, conversation_id(FK), role(ENUM), content, tokens_used |
+| `document_shares` | 文档分享权限 | id, document_id(FK), shared_by(FK), shared_with(FK), permission(ENUM), expires_at |
+| `comments` | 文档评论（支持嵌套） | id, document_id(FK), user_id(FK), parent_id(FK→self), content |
+
+### ENUM 类型
+
+- `content_type`: note, ai_chat, markdown, rich_text
+- `relation_type`: related_to, depends_on, derived_from, contradicts, supports
+- `permission`: view, comment, edit, admin
+- `role (ai_messages)`: system, user, assistant
+
+### 设计要点
+
+- 标签为 VARCHAR 动态字符串，由 AI 分析文档后自动生成，非 ENUM
+- documents.parent_id 自引用实现树状目录
+- documents.embedding 使用 pgvector 支持语义搜索
+- knowledge_edges 加权有向图实现知识关联
+- document_versions 独立表保存完整版本历史
+
 ## 开发约定
 
 - Git 用户：menta11 <2696390864@qq.com>
@@ -77,4 +110,4 @@ knowledge-management-system/
 
 ---
 
-> 此文件随设计进度同步更新，最后更新：架构与目录结构设计确认
+> 此文件随设计进度同步更新，最后更新：数据库设计确认
