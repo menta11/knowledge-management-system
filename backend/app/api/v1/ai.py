@@ -1,0 +1,121 @@
+import uuid
+
+from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.api.deps import get_db
+from app.core.dependencies import get_current_user
+from app.models.ai_conversation import AIConversation
+from app.models.user import User
+from app.schemas.ai import (
+    AIActionRequest,
+    AICompareRequest,
+    ConversationCreate,
+    ConversationResponse,
+    MessageCreate,
+    MessageResponse,
+)
+from app.services import ai_service
+
+router = APIRouter(prefix="/ai", tags=["ai"])
+
+
+@router.get("/conversations", response_model=list[ConversationResponse])
+async def list_conversations(
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    return await ai_service.list_conversations(db, current_user.id)
+
+
+@router.post("/conversations", response_model=ConversationResponse, status_code=status.HTTP_201_CREATED)
+async def create_conversation(
+    data: ConversationCreate,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    return await ai_service.create_conversation(db, current_user.id, data.model_dump(exclude_unset=True))
+
+
+@router.delete("/conversations/{conv_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_conversation(
+    conv_id: uuid.UUID,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    result = await db.execute(select(AIConversation).where(AIConversation.id == conv_id))
+    conv = result.scalar_one_or_none()
+    if not conv:
+        raise HTTPException(status_code=404, detail="Conversation not found")
+    await ai_service.delete_conversation(db, conv_id)
+
+
+@router.get("/conversations/{conv_id}/messages", response_model=list[MessageResponse])
+async def get_messages(
+    conv_id: uuid.UUID,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    result = await db.execute(select(AIConversation).where(AIConversation.id == conv_id))
+    if not result.scalar_one_or_none():
+        raise HTTPException(status_code=404, detail="Conversation not found")
+    return await ai_service.get_messages(db, conv_id)
+
+
+@router.post("/conversations/{conv_id}/messages", response_model=MessageResponse)
+async def send_message(
+    conv_id: uuid.UUID,
+    data: MessageCreate,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    result = await db.execute(select(AIConversation).where(AIConversation.id == conv_id))
+    conv = result.scalar_one_or_none()
+    if not conv:
+        raise HTTPException(status_code=404, detail="Conversation not found")
+    return await ai_service.send_message(db, conv_id, data.content)
+
+
+@router.post("/actions/summarize")
+async def summarize_document(
+    data: AIActionRequest,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    return await ai_service.summarize_document(db, data.document_id)
+
+
+@router.post("/actions/tags")
+async def generate_tags(
+    data: AIActionRequest,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    return await ai_service.generate_tags(db, data.document_id)
+
+
+@router.post("/actions/compare")
+async def compare_documents(
+    data: AICompareRequest,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    return await ai_service.compare_documents(db, data.document_id_a, data.document_id_b)
+
+
+@router.post("/actions/relate")
+async def find_related(
+    data: AIActionRequest,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    return await ai_service.find_related(db, data.document_id)
+
+
+@router.get("/models")
+async def get_available_models(
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    return await ai_service.get_available_models(db)
