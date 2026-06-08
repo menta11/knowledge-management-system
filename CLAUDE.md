@@ -63,27 +63,47 @@ knowledge-management-system/
 
 ## UI 设计基准
 
-参考模板：三栏布局（左侧图标导航 + 中间内容区 + 右侧 AI 助手面板）
+参考模板：三栏布局（88px 左侧图标+文字导航 + 中间内容区 + 300px 右侧 AI 助手面板）
 
-- 左侧导航：知识库、AI 对话、标签、收藏、最近、设置
-- 中间区域：文档卡片列表 + 分类筛选 + 搜索
+- 左侧导航（88px）：知识库、AI 对话、标签、收藏、最近、图谱、设置（图标+文字，选中蓝色高亮）
+- 中间区域：文档卡片列表 + 分类筛选 + 搜索 + 列表/网格切换
 - 右侧面板：AI 助手（快捷提示 + 对话窗口）
 - 设计风格：简洁现代、蓝白灰主调、卡片式、线性图标
+- 顶部栏高度 56px，卡片圆角 10px，按钮圆角 8px
+
+### Design Tokens
+
+- 主色：`#3b82f6` / 悬停：`#2563eb`
+- 背景：页面 `#fff` / 侧边栏 `#f8f9fa` / 面板 `#fafafa`
+- 文字：主 `#1f2937` / 次 `#6b7280` / 辅助 `#9ca3af`
+- 边框：`#e5e7eb`
+- 标签色彩：AI蓝 `#dbeafe/#2563eb` / 技术绿 `#d1fae5/#059669` / 对话橙 `#ffedd5/#ea580c` / 模板紫 `#ede9fe/#7c3aed` / 默认灰 `#f3f4f6/#6b7280`
+
+### 前端技术选型
+
+- 状态管理：Zustand
+- 路由：React Router v6
+- HTTP：Axios + 拦截器（自动刷新 token）
+- 编辑器：Tiptap（ProseMirror 内核）
+- 图谱：react-force-graph-2d
+- UI 库：Ant Design 5
 
 ## 数据库设计（PostgreSQL）
 
-### 表清单
+### 表清单（13 张）
 
 | 表名 | 说明 | 关键字段 |
 |------|------|----------|
-| `users` | 用户信息与认证 | id, username(UQ), email(UQ), hashed_password, avatar_url, is_active |
+| `users` | 用户信息与认证 | id, username(UQ), email(UQ), hashed_password, avatar_url, is_active, **preferences(JSONB)** |
 | `documents` | 文档核心表 | id, owner_id(FK→users), title, content(TEXT), content_type(ENUM), summary, parent_id(FK→self), is_public, version, embedding(VECTOR) |
 | `document_versions` | 文档版本历史 | id, document_id(FK), version_number, title, content, change_summary, created_by(FK→users) |
 | `tags` | 标签（动态，AI生成） | id, name(UQ), color, description, usage_count |
 | `document_tags` | 文档-标签关联（多对多） | document_id(FK), tag_id(FK) |
 | `favorites` | 用户收藏（多对多） | user_id(FK), document_id(FK) |
 | `knowledge_edges` | 知识图谱边 | id, source_id(FK→docs), target_id(FK→docs), relation_type(ENUM), weight, description |
-| `ai_conversations` | AI对话会话 | id, user_id(FK→users), title, model_provider, model_name |
+| **`ai_providers`** | **AI 提供商配置** | id, name, provider_type, api_key(加密), base_url, is_enabled, default_model, default_embedding_model, temperature, max_tokens, extra_config(JSONB) |
+| **`ai_provider_models`** | **提供商可用模型** | id, provider_id(FK→ai_providers), model_id, display_name, model_type(ENUM), is_available, last_checked_at |
+| `ai_conversations` | AI对话会话 | id, user_id(FK→users), title, **provider_id(FK→ai_providers)**, model_name |
 | `ai_messages` | AI对话消息 | id, conversation_id(FK), role(ENUM), content, tokens_used |
 | `document_shares` | 文档分享权限 | id, document_id(FK), shared_by(FK), shared_with(FK), permission(ENUM), expires_at |
 | `comments` | 文档评论（支持嵌套） | id, document_id(FK), user_id(FK), parent_id(FK→self), content |
@@ -94,6 +114,7 @@ knowledge-management-system/
 - `relation_type`: related_to, depends_on, derived_from, contradicts, supports
 - `permission`: view, comment, edit, admin
 - `role (ai_messages)`: system, user, assistant
+- `model_type (ai_provider_models)`: chat, embedding, multimodal
 
 ### 设计要点
 
@@ -102,6 +123,9 @@ knowledge-management-system/
 - documents.embedding 使用 pgvector 支持语义搜索
 - knowledge_edges 加权有向图实现知识关联
 - document_versions 独立表保存完整版本历史
+- ai_providers 存储加密 API Key，UI 可视化配置，无需手动改 .env
+- users.preferences(JSONB) 存储用户个人设置（默认模型、系统提示词等）
+- .env 仅用于系统首次启动的默认/回退配置
 
 ## API 设计
 
@@ -136,12 +160,35 @@ knowledge-management-system/
 
 **搜索 `/api/v1/search`（4个）：** 全文搜索, 语义搜索, 自动补全, 最近访问
 
+**设置 `/api/v1/settings`（需新增）：** AI提供商CRUD, 测试连接, 获取模型列表, 用户偏好设置
+
 ### 通用约定
 
 - 分页：`?page=1&page_size=20`，返回 `{total, items, page, page_size}`
 - 排序：`?sort_by=created_at&order=desc`
 - 筛选：`?content_type=note&tag=AI`
 - 认证头：`Authorization: Bearer {access_token}`
+
+## AI 集成架构
+
+### 三层设计
+
+1. **Provider 适配器层**：BaseAIProvider 抽象基类，OpenAIAdapter / AnthropicAdapter / LocalModelAdapter 实现
+2. **AI Service 层**：AIConversationService / AIActionService / EmbeddingService
+3. **前端组件层**：ChatPanel / ModelSelector / MessageBubble / QuickPrompts
+
+### 四大 AI 操作
+
+1. **总结文档**（POST /ai/actions/summarize）：结构化摘要，可更新 summary 字段
+2. **生成标签**（POST /ai/actions/tags）：自动分析内容生成标签，自动创建不存在的标签
+3. **对比文档**（POST /ai/actions/compare）：两篇文档的差异分析报告
+4. **发现关联**（POST /ai/actions/relate）：基于向量相似度推荐关联，用户确认后创建
+
+### AI 模型扩展流程
+
+设置页面 → AI 模型配置 → 添加新提供商 → 4步向导：选择类型 → 填写配置 → 测试连接 → 完成
+
+支持 OpenAI / Anthropic / Google / DeepSeek / Ollama / OpenAI兼容 六种类型，无需改代码
 
 ## 开发约定
 
@@ -150,4 +197,4 @@ knowledge-management-system/
 
 ---
 
-> 此文件随设计进度同步更新，最后更新：API 接口设计确认
+> 此文件随设计进度同步更新，最后更新：前端架构 + AI集成 + 数据库变更确认
