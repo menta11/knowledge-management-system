@@ -3,7 +3,7 @@ import uuid
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.ai_provider import AIProvider
+from app.models.ai_provider import AIProvider, AIProviderModel
 
 
 def _mask_api_key(api_key: str | None) -> str | None:
@@ -57,16 +57,77 @@ async def delete_provider(db: AsyncSession, provider: AIProvider) -> None:
     await db.commit()
 
 
-# TODO: integrate with actual AI provider connection testing
 async def test_connection(db: AsyncSession, provider_id: uuid.UUID) -> dict:
+    """测试 AI Provider 连接是否可用。"""
+    from app.services.ai_providers import create_provider
+
+    # 加载 provider
+    result = await db.execute(select(AIProvider).where(AIProvider.id == provider_id))
+    provider = result.scalar_one_or_none()
+    if not provider:
+        return {
+            "success": False,
+            "message": "Provider 不存在",
+            "latency_ms": None,
+            "models_count": None,
+        }
+
+    try:
+        adapter = create_provider(provider)
+        success, message, latency_ms, models_count = await adapter.test_connection()
+    except Exception as e:
+        return {
+            "success": False,
+            "message": f"Provider 初始化失败: {e}",
+            "latency_ms": None,
+            "models_count": None,
+        }
+
     return {
-        "success": False,
-        "message": "Connection testing requires running provider",
-        "latency_ms": None,
-        "models_count": None,
+        "success": success,
+        "message": message,
+        "latency_ms": round(latency_ms, 1),
+        "models_count": models_count,
     }
 
 
-# TODO: integrate with actual AI provider to fetch models
 async def fetch_models(db: AsyncSession, provider_id: uuid.UUID) -> list[dict]:
-    return []
+    """获取 Provider 的可用模型列表并同步到数据库。"""
+    from app.services.ai_providers import create_provider
+
+    # 加载 provider
+    result = await db.execute(select(AIProvider).where(AIProvider.id == provider_id))
+    provider = result.scalar_one_or_none()
+    if not provider:
+        return []
+
+    try:
+        adapter = create_provider(provider)
+        models = await adapter.fetch_models()
+    except Exception:
+        return []
+
+    # Upsert 到 ai_provider_models 表
+    for m in models:
+        existing = await db.execute(
+            select(AIProviderModel).where(
+                AIProviderModel.provider_id == provider_id,
+                AIProviderModel.model_id == m["model_id"],
+            )
+        )
+        model_orm = existing.scalar_one_or_none()
+        if model_orm:
+            model_orm.display_name = m.get("display_name", m["model_id"])
+            model_orm.model_type = m.get("model_type", "chat")
+            model_orm.is_available = True
+        else:
+            db.add(AIProviderModel(
+                provider_id=provider_id,
+                model_id=m["model_id"],
+                display_name=m.get("display_name", m["model_id"]),
+                model_type=m.get("model_type", "chat"),
+                is_available=True,
+            ))
+
+    await db.commit()
+    return models

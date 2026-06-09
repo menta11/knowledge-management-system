@@ -44,7 +44,7 @@ docker compose exec backend alembic upgrade head
 - **数据库：** PostgreSQL（全文搜索；pgvector 未安装，语义搜索暂不可用）
 - **缓存：** Redis（已配置但未使用）
 - **ORM：** SQLAlchemy 2.0 + Alembic 迁移
-- **AI：** 多模型支持（OpenAI / Claude / 本地模型统一接口）
+- **AI：** 多模型支持（GPT-5.5 / Claude Sonnet 6 / DeepSeek V4 / Gemini 3.5 Flash / Ollama 统一接口，1M 上下文）
 - **认证：** JWT + bcrypt
 
 ## 架构决策
@@ -76,7 +76,7 @@ knowledge-management-system/
 │       ├── models/            # SQLAlchemy ORM 模型（13 张表）
 │       ├── schemas/           # Pydantic 请求/响应模型
 │       ├── api/v1/            # API 路由（按模块，8 个路由文件）
-│       ├── services/          # 业务逻辑层（7 个 service）
+│       ├── services/          # 业务逻辑层（7 个 service + ai_providers/ 适配器层）
 │       └── main.py            # FastAPI 入口
 ├── migrations/                # Alembic 数据库迁移
 ├── docs/                      # 设计文档
@@ -208,16 +208,43 @@ knowledge-management-system/
 
 ### 三层设计
 
-1. **Provider 适配器层**：BaseAIProvider 抽象基类，OpenAIAdapter / AnthropicAdapter / LocalModelAdapter 实现
-2. **AI Service 层**：AIConversationService / AIActionService / EmbeddingService
+1. **Provider 适配器层**（`services/ai_providers/`）：`BaseAIProvider` 抽象基类，3 个适配器实现
+   - `OpenAICompatibleProvider` — 覆盖 openai / deepseek / ollama / openai_compatible
+   - `AnthropicProvider` — Anthropic Claude（system prompt 独立参数处理）
+   - `GoogleProvider` — 继承 OpenAICompatibleProvider，使用 Google OpenAI 兼容端点
+2. **AI Service 层**（`services/ai_service.py`）：对话管理 + 四大 AI 操作（总结/标签/对比/关联）
 3. **前端组件层**：ChatPanel / ModelSelector / MessageBubble / QuickPrompts
+
+### Provider 工厂与解析
+
+- `create_provider(provider_orm)` — 根据 `provider_type` 查 `PROVIDER_MAP` 创建适配器
+- `get_provider_for_conversation(db, conv)` — 优先对话关联的 provider，回退到首个已启用
+- `get_default_adapter(db)` — 获取默认适配器（用于 AI action 函数）
+
+### 上下文窗口
+
+- 所有主流模型（GPT-5.5 / Claude Sonnet 6 / DeepSeek V4 / Gemini 3.5 Flash）上下文均为 **1M tokens**
+- 代码中 `MAX_CONTEXT_CHARS = 1,000,000`，文档内容不截断
+- 对话历史加载最近 **200 条**消息
+- 模型输出上限默认 **16384 tokens**
+
+### 默认模型版本
+
+| Provider 类型 | 默认模型 |
+|--------------|---------|
+| OpenAI | `gpt-5.5` |
+| Anthropic | `claude-sonnet-6-20260514` |
+| DeepSeek | `deepseek-v4` |
+| Google | `gemini-3.5-flash` |
+| Ollama | `llama3`（本地） |
+| OpenAI 兼容 | `gpt-3.5-turbo`（用户自定义） |
 
 ### 四大 AI 操作
 
-1. **总结文档**（POST /ai/actions/summarize）：结构化摘要，可更新 summary 字段
-2. **生成标签**（POST /ai/actions/tags）：自动分析内容生成标签，自动创建不存在的标签
+1. **总结文档**（POST /ai/actions/summarize）：结构化摘要，自动回填 `document.summary`
+2. **生成标签**（POST /ai/actions/tags）：LLM 分析内容生成标签，自动创建不存在的 Tag 并关联
 3. **对比文档**（POST /ai/actions/compare）：两篇文档的差异分析报告
-4. **发现关联**（POST /ai/actions/relate）：基于向量相似度推荐关联，用户确认后创建
+4. **发现关联**（POST /ai/actions/relate）：LLM 推荐关联文档（简单版，无需 embedding）
 
 ### AI 模型扩展流程
 
@@ -225,7 +252,9 @@ knowledge-management-system/
 
 支持 OpenAI / Anthropic / Google / DeepSeek / Ollama / OpenAI兼容 六种类型，无需改代码
 
-> **注意：** AI 服务端点（对话、总结、生成标签、对比、发现关联、语义搜索、测试连接）当前为占位实现，返回静态数据，尚未接入真实 AI 模型调用。
+### 路由层错误处理
+
+AI 操作端点统一异常映射：`ValueError` → 404 / `ConnectionError` → 503 / `RuntimeError` → 502
 
 ## 实现状态
 
@@ -235,8 +264,10 @@ knowledge-management-system/
 - ✅ 8 个路由模块、~50 个端点（完整 CRUD + 版本管理 + 收藏 + 分享 + 评论）
 - ✅ JWT 双 Token 认证（bcrypt 直接调用 + access/refresh）
 - ✅ 全文搜索（PostgreSQL `plainto_tsquery`）
-- ⚠️ AI 服务方法（对话、总结、标签、对比、关联）为占位符
-- ⚠️ 语义搜索、测试连接、获取模型列表为占位符
+- ✅ AI Provider 适配器层（BaseAIProvider + OpenAI/Anthropic/Google 适配器 + 工厂函数）
+- ✅ AI 服务方法（对话、总结、���签、对比、关联）已接入真实 Provider
+- ✅ Provider 测试连接 + 获取模型列表已接入真实 API
+- ⚠️ 语义搜索仍为占位符（需安装 pgvector + embedding 管线）
 - ⚠️ Redis 已配置但未使用
 - ⚠️ documents.embedding 列暂注释（需安装 pgvector）
 
@@ -272,12 +303,10 @@ knowledge-management-system/
 
 ## 待实现功能
 
-- **AI 服务实际调用**：替换占位符为真实 OpenAI/Anthropic API 调用（Provider 适配器层 + AI Service 层）
-- **语义搜索**：需要安装 pgvector + embedding 生成管线 + 向量查询
+- **语义搜索**：需要安装 pgvector + embedding 生成管线 + 向量查询（`generate_embedding` 接口已就绪）
+- **SSE 流式对话**：`chat_stream` 接口已就绪，需新增 SSE 端点 + 前端 EventSource 接收
 - **Redis 缓存集成**
-- **SSE 流式对话**：AI 对话消息流式输出
 - **分享与评论功能**：文档分享 Modal + 评论组件（前端 API 已就绪，UI 待补）
-- **文档标签关联**：编辑器中添加/移除标签需对接后端文档-标签关联接口
 
 ## 开发约定
 
@@ -286,4 +315,4 @@ knowledge-management-system/
 
 ---
 
-> 此文件随开发进度同步更新，最后更新：Phase 2 前端 UI 完成 + 注册/登录 bug 修复
+> 此文件随开发进度同步更新，最后更新：AI Provider 集成完成（7 个占位符替换 + 适配器层 + 1M 上下文 + 模型版本更新）

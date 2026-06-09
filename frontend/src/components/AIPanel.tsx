@@ -64,8 +64,6 @@ export default function AIPanel({ onQuickPrompt }: AIPanelProps) {
           fontSize: 12, lineHeight: 1.6, color: '#374151',
         }}>
           你好！我是你的 AI 知识助手。你可以向我提问关于知识库中的内容，或者使用上方的快捷提示。
-          <br /><br />
-          目前 AI 服务尚未连接真实模型，回复为占位内容。请前往设置页面配置 AI 提供商。
         </div>
       </div>
 

@@ -21,6 +21,15 @@ from app.services import ai_service
 router = APIRouter(prefix="/ai", tags=["ai"])
 
 
+def _handle_ai_error(e: Exception):
+    """统一的 AI 服务异常 → HTTP 错误映射。"""
+    if isinstance(e, ValueError):
+        raise HTTPException(status_code=404, detail=str(e))
+    if isinstance(e, ConnectionError):
+        raise HTTPException(status_code=503, detail=f"AI 服务不可达: {e}")
+    raise HTTPException(status_code=502, detail=str(e))
+
+
 @router.get("/conversations", response_model=list[ConversationResponse])
 async def list_conversations(
     current_user: User = Depends(get_current_user),
@@ -74,7 +83,10 @@ async def send_message(
     conv = result.scalar_one_or_none()
     if not conv:
         raise HTTPException(status_code=404, detail="Conversation not found")
-    return await ai_service.send_message(db, conv_id, data.content)
+    try:
+        return await ai_service.send_message(db, conv_id, data.content)
+    except Exception as e:
+        _handle_ai_error(e)
 
 
 @router.post("/actions/summarize")
@@ -83,7 +95,10 @@ async def summarize_document(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    return await ai_service.summarize_document(db, data.document_id)
+    try:
+        return await ai_service.summarize_document(db, data.document_id)
+    except Exception as e:
+        _handle_ai_error(e)
 
 
 @router.post("/actions/tags")
@@ -92,7 +107,10 @@ async def generate_tags(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    return await ai_service.generate_tags(db, data.document_id)
+    try:
+        return await ai_service.generate_tags(db, data.document_id)
+    except Exception as e:
+        _handle_ai_error(e)
 
 
 @router.post("/actions/compare")
@@ -101,7 +119,10 @@ async def compare_documents(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    return await ai_service.compare_documents(db, data.document_id_a, data.document_id_b)
+    try:
+        return await ai_service.compare_documents(db, data.document_id_a, data.document_id_b)
+    except Exception as e:
+        _handle_ai_error(e)
 
 
 @router.post("/actions/relate")
@@ -110,7 +131,10 @@ async def find_related(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    return await ai_service.find_related(db, data.document_id)
+    try:
+        return await ai_service.find_related(db, data.document_id)
+    except Exception as e:
+        _handle_ai_error(e)
 
 
 @router.get("/models")

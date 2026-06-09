@@ -42,7 +42,7 @@
 | ORM | SQLAlchemy 2.0（异步） + Alembic 迁移 |
 | 数据库 | PostgreSQL 16（pgvector 扩展 + 全文搜索） |
 | 缓存 | Redis 7 |
-| AI SDK | openai + anthropic（统一 Provider 接口） |
+| AI SDK | openai + anthropic（统一 Provider 接口，含 Google/DeepSeek/Ollama 兼容） |
 | 认证 | JWT（access_token + refresh_token） |
 | 容器化 | Docker + Docker Compose |
 
@@ -243,7 +243,7 @@ knowledge-management-system/
 |------|------|------|------|
 | id | UUID | PK | 主键 |
 | name | VARCHAR(100) | NOT NULL | 提供商名称（如"硅基流动"） |
-| provider_type | VARCHAR(50) | NOT NULL | openai / anthropic / ollama / openai_compatible |
+| provider_type | VARCHAR(50) | NOT NULL | openai / anthropic / google / deepseek / ollama / openai_compatible |
 | api_key | VARCHAR(500) | | 加密存储的 API Key |
 | base_url | VARCHAR(500) | | API 地址 |
 | is_enabled | BOOLEAN | DEFAULT true | 是否启用 |
@@ -564,17 +564,20 @@ knowledge-management-system/
 AI Service 层（AIConversationService, AIActionService, EmbeddingService）
     ⬇ 调用适配器
 Provider 适配器层（BaseAIProvider 抽象基类）
-    ├── OpenAIAdapter
-    ├── AnthropicAdapter
-    └── LocalModelAdapter（Ollama）
+    ├── OpenAICompatibleProvider（openai / deepseek / ollama / openai_compatible）
+    ├── AnthropicProvider（Claude）
+    └── GoogleProvider（Gemini，继承 OpenAICompatible）
 ```
 
 ### 7.2 统一 Provider 接口
 
 所有 AI 提供商必须实现 `BaseAIProvider` 抽象基类：
 
-- `chat(messages, model, stream, temperature, max_tokens)` — 对话接口，支持流式和非流式
-- `embed(texts, model)` — 文本向量化（用于语义搜索）
+- `chat(messages, model, stream, temperature, max_tokens)` — 对话接口，返回 `(text, tokens_used)`
+- `chat_stream(messages, ...)` — SSE 流式输出（为未来准备）
+- `test_connection()` — 验证 Provider 连接可用性
+- `fetch_models()` — 获取可用模型列表
+- `generate_embedding(text)` — 文本向量化（用于语义搜索）
 - `count_tokens(text, model)` — 计算 Token 用量
 
 新增模型只需实现此接口，无需修改其他代码。

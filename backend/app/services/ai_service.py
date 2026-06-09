@@ -1,3 +1,5 @@
+import json
+import re
 import uuid
 
 from sqlalchemy import select
@@ -5,7 +7,38 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.ai_conversation import AIConversation, AIMessage
 from app.models.ai_provider import AIProviderModel
-from app.models.document import Document
+from app.models.document import Document, DocumentTag
+from app.models.tag import Tag
+
+
+# ---------------------------------------------------------------------------
+# 辅助函数
+# ---------------------------------------------------------------------------
+
+
+async def _get_document(db: AsyncSession, doc_id: uuid.UUID) -> Document:
+    """加载文档，不存在时抛 ValueError。"""
+    result = await db.execute(select(Document).where(Document.id == doc_id))
+    doc = result.scalar_one_or_none()
+    if not doc:
+        raise ValueError("文档不存在")
+    return doc
+
+
+def _extract_tags_from_text(text: str) -> list[str]:
+    """当 LLM 未返回合法 JSON 时的正则 fallback 解析。"""
+    tags = re.findall(r'["\']?([A-Z一-鿿][\w\s&\-一-鿿]{1,30})["\']?', text)
+    return tags[:7]
+
+
+# 所有主流模型（GPT-5.5 / Claude Sonnet 6 / DeepSeek V4 / Gemini 3.5 Flash）
+# 上下文窗口均已达到 1M tokens，对应约 1M 字符的输入上限。
+MAX_CONTEXT_CHARS = 1_000_000
+
+
+# ---------------------------------------------------------------------------
+# 对话管理（非占位符，保留原实现）
+# ---------------------------------------------------------------------------
 
 
 async def list_conversations(db: AsyncSession, user_id: uuid.UUID) -> list[AIConversation]:
@@ -38,47 +71,280 @@ async def get_messages(db: AsyncSession, conv_id: uuid.UUID) -> list[AIMessage]:
     return result.scalars().all()
 
 
-# TODO: integrate with actual AI provider
+# ---------------------------------------------------------------------------
+# AI 对话
+# ---------------------------------------------------------------------------
+
+
 async def send_message(db: AsyncSession, conv_id: uuid.UUID, content: str) -> AIMessage:
-    # Store user message
+    """发送消息并获取 AI 回复。
+
+    1. 保存用户消息
+    2. 加载最近 20 条消息作为上下文
+    3. 通过 Provider 适配器调用 LLM
+    4. 保存 AI 回复并返回
+    """
+    # 加载对话
+    result = await db.execute(select(AIConversation).where(AIConversation.id == conv_id))
+    conv = result.scalar_one_or_none()
+    if not conv:
+        raise ValueError("对话不存在")
+
+    # 保存用户消息
     user_msg = AIMessage(
         conversation_id=conv_id,
         role="user",
         content=content,
     )
     db.add(user_msg)
+    await db.flush()  # 确保 user_msg 排序正确
 
-    # Store placeholder assistant response
+    # 加载最近 200 条消息作为上下文窗口（1M 上下文足够容纳）
+    history_result = await db.execute(
+        select(AIMessage)
+        .where(AIMessage.conversation_id == conv_id)
+        .order_by(AIMessage.created_at.desc())
+        .limit(200)
+    )
+    history = list(reversed(history_result.scalars().all()))
+    messages = [{"role": m.role, "content": m.content} for m in history]
+
+    # 解析 provider
+    from app.services.ai_providers import get_provider_for_conversation
+
+    adapter = await get_provider_for_conversation(db, conv)
+
+    # 调用 AI
+    kwargs = {}
+    if conv.model_name:
+        kwargs["model"] = conv.model_name
+    ai_text, tokens_used = await adapter.chat(messages, **kwargs)
+
+    # 保存 AI 回复
     assistant_msg = AIMessage(
         conversation_id=conv_id,
         role="assistant",
-        content="AI response placeholder - connect provider to enable",
-        tokens_used=0,
+        content=ai_text,
+        tokens_used=tokens_used,
     )
     db.add(assistant_msg)
+
+    # 首条消息时自动设置对话标题
+    if not conv.title and len(history) <= 1:
+        conv.title = content[:100]
+
     await db.commit()
     await db.refresh(assistant_msg)
     return assistant_msg
 
 
-# TODO: integrate with actual AI provider
+# ---------------------------------------------------------------------------
+# AI 操作
+# ---------------------------------------------------------------------------
+
+
 async def summarize_document(db: AsyncSession, doc_id: uuid.UUID) -> dict:
-    return {"summary": "Summarization requires AI provider configuration"}
+    """总结文档内容并回填 summary 字段。"""
+    doc = await _get_document(db, doc_id)
+    if not doc.content:
+        return {"summary": "文档没有可供总结的内容。"}
+
+    from app.services.ai_providers import get_default_adapter
+
+    adapter = await get_default_adapter(db)
+
+    messages = [
+        {
+            "role": "system",
+            "content": (
+                "���是一个知识管理助手。请对以下文档内容进行简洁、结构化的总结。"
+                "使用要点列表列出关键内容。"
+            ),
+        },
+        {
+            "role": "user",
+            "content": f"标题: {doc.title}\n\n内容:\n{doc.content[:MAX_CONTEXT_CHARS]}",
+        },
+    ]
+
+    summary, _ = await adapter.chat(messages)
+
+    # 将摘要回写到文档
+    doc.summary = summary
+    await db.commit()
+
+    return {"summary": summary}
 
 
-# TODO: integrate with actual AI provider
 async def generate_tags(db: AsyncSession, doc_id: uuid.UUID) -> dict:
-    return {"tags": ["auto-tag-1", "auto-tag-2"]}
+    """基于文档内容自动生成标签，并自动创建不存在的标签。"""
+    doc = await _get_document(db, doc_id)
+    if not doc.content:
+        return {"tags": []}
+
+    from app.services.ai_providers import get_default_adapter
+
+    adapter = await get_default_adapter(db)
+
+    # 加载已有标签名列表，帮助 LLM 复用
+    existing_tags_result = await db.execute(select(Tag))
+    existing_tags = existing_tags_result.scalars().all()
+    existing_names = [t.name for t in existing_tags]
+
+    messages = [
+        {
+            "role": "system",
+            "content": (
+                "你是一个知识管理助手。请为以下文档生成相关标签。"
+                "只返回一个 JSON 数组，不要包含其他文字。"
+                '示例: ["Python", "Web 开发", "教程"]\n'
+                "每个标签 1-3 个词，首字母大写，生成 3-7 个标签。\n"
+                f"已有的标签（可复用）: {existing_names[:50]}"
+            ),
+        },
+        {
+            "role": "user",
+            "content": f"标题: {doc.title}\n\n内容:\n{doc.content[:MAX_CONTEXT_CHARS]}",
+        },
+    ]
+
+    response_text, _ = await adapter.chat(messages)
+
+    # 解析 LLM 返回的标签
+    try:
+        tag_names = json.loads(response_text.strip())
+        if not isinstance(tag_names, list):
+            tag_names = _extract_tags_from_text(response_text)
+    except json.JSONDecodeError:
+        tag_names = _extract_tags_from_text(response_text)
+
+    # 确保标签存在于 DB 并关联到文档
+    resolved_tags = []
+    for name in tag_names:
+        name = str(name).strip().strip('"').strip("'")
+        if not name:
+            continue
+
+        # 查找或创建标签
+        existing = await db.execute(select(Tag).where(Tag.name == name))
+        tag = existing.scalar_one_or_none()
+        if not tag:
+            tag = Tag(name=name, usage_count=0)
+            db.add(tag)
+            await db.flush()
+
+        tag.usage_count = (tag.usage_count or 0) + 1
+
+        # 关联到文档（去重）
+        existing_link = await db.execute(
+            select(DocumentTag).where(
+                DocumentTag.document_id == doc_id,
+                DocumentTag.tag_id == tag.id,
+            )
+        )
+        if not existing_link.scalar_one_or_none():
+            db.add(DocumentTag(document_id=doc_id, tag_id=tag.id))
+
+        resolved_tags.append(name)
+
+    await db.commit()
+    return {"tags": resolved_tags}
 
 
-# TODO: integrate with actual AI provider
 async def compare_documents(db: AsyncSession, doc_id_a: uuid.UUID, doc_id_b: uuid.UUID) -> dict:
-    return {"comparison": "Document comparison requires AI provider configuration"}
+    """对比两篇文档内容。"""
+    doc_a = await _get_document(db, doc_id_a)
+    doc_b = await _get_document(db, doc_id_b)
+
+    from app.services.ai_providers import get_default_adapter
+
+    adapter = await get_default_adapter(db)
+
+    messages = [
+        {
+            "role": "system",
+            "content": (
+                "你是一个知识管理助手。请对比以下两篇文档。"
+                "从关键相同点、关键差异、互补性三个维度进行结构化分析，"
+                "最后给出简要总结。"
+            ),
+        },
+        {
+            "role": "user",
+            "content": (
+                f"=== 文档 A: {doc_a.title} ===\n{doc_a.content[:MAX_CONTEXT_CHARS]}\n\n"
+                f"=== 文档 B: {doc_b.title} ===\n{doc_b.content[:MAX_CONTEXT_CHARS]}"
+            ),
+        },
+    ]
+
+    comparison, _ = await adapter.chat(messages)
+    return {"comparison": comparison}
 
 
-# TODO: integrate with actual AI provider
 async def find_related(db: AsyncSession, doc_id: uuid.UUID) -> dict:
-    return {"related": []}
+    """基于 LLM 分析推荐关联文档（简单版，无需 embedding）。"""
+    doc = await _get_document(db, doc_id)
+
+    # 查询同用户的其他文档
+    result = await db.execute(
+        select(Document).where(
+            Document.owner_id == doc.owner_id,
+            Document.id != doc_id,
+        ).limit(50)
+    )
+    other_docs = result.scalars().all()
+
+    if not other_docs:
+        return {"related": []}
+
+    from app.services.ai_providers import get_default_adapter
+
+    adapter = await get_default_adapter(db)
+
+    # 构建其他文档的摘要目录
+    catalog = "\n".join(
+        f"[{d.id}] 标题: {d.title} | 摘要: {(d.summary or '')[:MAX_CONTEXT_CHARS]}"
+        for d in other_docs
+    )
+
+    messages = [
+        {
+            "role": "system",
+            "content": (
+                "你是一个知识管理助手。给定一篇源文档和其他文档列表，"
+                "请找出与源文档最相关的文档。"
+                "返回一个 JSON 数组，每个元素包含: "
+                'document_id（方括号中的 ID）、relevance（high/medium/low）、'
+                "reason（简要说明关联原因）。"
+                "最多推荐 5 篇。"
+                '示例: [{"document_id": "...", "relevance": "high", "reason": "..."}]'
+            ),
+        },
+        {
+            "role": "user",
+            "content": (
+                f"=== 源文档 ===\n标题: {doc.title}\n内容: {(doc.content or '')[:MAX_CONTEXT_CHARS]}\n\n"
+                f"=== 其他文档 ===\n{catalog}"
+            ),
+        },
+    ]
+
+    response_text, _ = await adapter.chat(messages)
+
+    try:
+        related = json.loads(response_text.strip())
+        if not isinstance(related, list):
+            related = []
+    except json.JSONDecodeError:
+        related = []
+
+    return {"related": related}
+
+
+# ---------------------------------------------------------------------------
+# 模型列表
+# ---------------------------------------------------------------------------
 
 
 async def get_available_models(db: AsyncSession) -> list[dict]:

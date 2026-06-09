@@ -79,7 +79,10 @@ async def test_connection(
     result = await db.execute(select(AIProvider).where(AIProvider.id == provider_id))
     if not result.scalar_one_or_none():
         raise HTTPException(status_code=404, detail="Provider not found")
-    data = await settings_service.test_connection(db, provider_id)
+    try:
+        data = await settings_service.test_connection(db, provider_id)
+    except Exception as e:
+        data = {"success": False, "message": str(e), "latency_ms": None, "models_count": None}
     return TestConnectionResult(**data)
 
 
@@ -92,4 +95,7 @@ async def fetch_models(
     result = await db.execute(select(AIProvider).where(AIProvider.id == provider_id))
     if not result.scalar_one_or_none():
         raise HTTPException(status_code=404, detail="Provider not found")
-    return await settings_service.fetch_models(db, provider_id)
+    try:
+        return await settings_service.fetch_models(db, provider_id)
+    except Exception:
+        return []

@@ -17,7 +17,7 @@ class Settings(BaseSettings):
     CORS_ORIGINS: list[str] = ["http://localhost:3000"]
 
     DEFAULT_AI_PROVIDER: str = "openai"
-    DEFAULT_AI_MODEL: str = "gpt-4o"
+    DEFAULT_AI_MODEL: str = "gpt-5.5"
 
     model_config = {"env_file": ".env", "env_file_encoding": "utf-8"}
 

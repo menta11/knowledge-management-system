@@ -82,7 +82,7 @@ function AITab({ documentId }: { documentId: string; messageApi: ReturnType<type
       const res = await aiApi.summarize({ document_id: documentId });
       setMessages((prev) => [...prev, { role: 'assistant', content: res.summary }]);
     } catch {
-      setMessages((prev) => [...prev, { role: 'assistant', content: 'AI 服务暂未接入模型，请前往设置页面配置。' }]);
+      setMessages((prev) => [...prev, { role: 'assistant', content: 'AI 请求失败，请检查 AI 提供商配置。' }]);
     } finally {
       setLoading(false);
     }
@@ -211,7 +211,7 @@ function RelationsTab({ documentId, messageApi }: { documentId: string; messageA
         <div style={{ fontWeight: 600, color: 'var(--color-primary)', marginBottom: 4, fontSize: 11 }}>
           💡 发现潜在关联
         </div>
-        AI 服务暂未接入模型，关联推荐为占位内容。请前往设置页面配置 AI 提供商。
+        AI 将基于文档内容为你推荐关联文档，点击上方"发现关联"按钮开始。
       </div>
     </>
   );

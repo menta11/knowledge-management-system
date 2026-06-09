@@ -5,10 +5,10 @@ import { settingsApi } from '../../api/settings';
 import type { ProviderCreate, TestConnectionResult } from '../../types';
 
 const PROVIDER_TYPES = [
-  { value: 'openai', label: 'OpenAI', desc: 'GPT-4o / o1 / o3', icon: '🟢' },
-  { value: 'anthropic', label: 'Anthropic', desc: 'Claude Opus / Sonnet / Haiku', icon: '🟣' },
-  { value: 'google', label: 'Google', desc: 'Gemini Pro / Ultra', icon: '🔵' },
-  { value: 'deepseek', label: 'DeepSeek', desc: 'V3 / R1', icon: '🟠' },
+  { value: 'openai', label: 'OpenAI', desc: 'GPT-5.5 / o3 / o4-mini', icon: '🟢' },
+  { value: 'anthropic', label: 'Anthropic', desc: 'Claude Sonnet 6 / Opus / Haiku', icon: '🟣' },
+  { value: 'google', label: 'Google', desc: 'Gemini 3.5 Flash / Pro', icon: '🔵' },
+  { value: 'deepseek', label: 'DeepSeek', desc: 'V4 / R2', icon: '🟠' },
   { value: 'ollama', label: 'Ollama', desc: '本地模型服务', icon: '🦙' },
   { value: 'openai_compatible', label: 'OpenAI 兼容', desc: 'Azure / Moonshot / 其他', icon: '🔗' },
 ];
@@ -35,13 +35,13 @@ export default function AddProviderModal({ open, onClose, onCreated }: AddProvid
     base_url: '',
     default_model: '',
     temperature: 0.7,
-    max_tokens: 4096,
+    max_tokens: 16384,
   });
 
   const handleReset = () => {
     setStep(0);
     setProviderType('');
-    setForm({ name: '', api_key: '', base_url: '', default_model: '', temperature: 0.7, max_tokens: 4096 });
+    setForm({ name: '', api_key: '', base_url: '', default_model: '', temperature: 0.7, max_tokens: 16384 });
     setTestResult(null);
     setCreatedProviderId(null);
   };
@@ -218,7 +218,7 @@ export default function AddProviderModal({ open, onClose, onCreated }: AddProvid
               <Input
                 value={form.default_model}
                 onChange={(e) => setForm((prev) => ({ ...prev, default_model: e.target.value }))}
-                placeholder="gpt-4o"
+                placeholder="gpt-5.5"
               />
             </div>
             <div style={{ width: 120 }}>
@@ -233,7 +233,7 @@ export default function AddProviderModal({ open, onClose, onCreated }: AddProvid
             <div style={{ width: 120 }}>
               <label style={{ fontSize: 12, fontWeight: 500, marginBottom: 4, display: 'block' }}>Max Tokens</label>
               <InputNumber
-                min={1} max={128000} step={256}
+                min={1} max={1000000} step={256}
                 value={form.max_tokens}
                 onChange={(v) => setForm((prev) => ({ ...prev, max_tokens: v ?? 4096 }))}
                 style={{ width: '100%' }}

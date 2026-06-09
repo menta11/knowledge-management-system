@@ -9,7 +9,7 @@
 | 前端 | React 19 + TypeScript + Vite 8 + Ant Design 6 + Zustand 5 |
 | 后端 | Python 3.12 / FastAPI 0.115 + SQLAlchemy 2.0 |
 | 数据库 | PostgreSQL 16 |
-| AI | 多模型支持（OpenAI / Claude / 本地模型） |
+| AI | 多模型支持（GPT-5.5 / Claude Sonnet 6 / DeepSeek V4 / Gemini 3.5 Flash / Ollama） |
 
 ## 本地开发
 
@@ -69,7 +69,7 @@ knowledge-management-system/
 │       ├── models/    # 数据模型（13 张表）
 │       ├── schemas/   # Pydantic 模型
 │       ├── api/v1/    # API 路由（~50 端点）
-│       └── services/  # 业务逻辑（7 service）
+│       └── services/  # 业务逻辑（7 service + ai_providers/ 适配器层）
 ├── migrations/        # Alembic 数据库迁移
 ├── CLAUDE.md          # 项目设计指南
 └── docs/              # 设计文档
@@ -82,7 +82,7 @@ knowledge-management-system/
 - 🔍 全文搜索 + 语义搜索（语义搜索需 pgvector）
 - 🕸️ 知识图谱可视化（react-force-graph-2d）
 - 👥 协作与权限管理（4 级权限）
-- 🤖 AI 智能助手（多模型支持 + 4 步添加向导）
+- 🤖 AI 智能助手（多模型真实调用 + 4 步添加向导 + 1M 上下文）
 - ⚙️ 可视化 AI 模型配置（OpenAI/Anthropic/Google/DeepSeek/Ollama/兼容）
 
 ## 实现状态
@@ -90,7 +90,7 @@ knowledge-management-system/
 - ✅ 后端完整 API（8 模块 ~50 端点）+ 13 张表 + JWT 认证
 - ✅ 前端 9 个完整业务页面 + 登录注册 + 侧边栏导航
 - ✅ Tiptap 编辑器 + react-force-graph-2d 图谱 + AI 对话界面
-- ⚠️ AI 服务为占位符，需接入真实模型 API
+- ✅ AI Provider 适配器层（6 种类型真实 API 调用 + 1M 上下文窗口）
 - ⚠️ pgvector 未安装，语义搜索暂不可用
 
 ## 文档
