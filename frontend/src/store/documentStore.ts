@@ -48,10 +48,7 @@ export const useDocumentStore = create<DocumentState>((set, get) => ({
       };
       if (filters.content_type) params.content_type = filters.content_type;
       if (filters.tag) params.tag = filters.tag;
-      if (filters.search) {
-        // 搜索使用 search API，这里暂用 title 模糊匹配
-        // 后续可切换到 searchApi.fulltext
-      }
+      if (filters.search) params.search = filters.search;
 
       const res: DocumentListResponse = await documentsApi.list(params);
       set({ documents: res.items, total: res.total, loading: false });

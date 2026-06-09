@@ -14,6 +14,15 @@ from app.services.ai_providers.base import BaseAIProvider
 from app.services.ai_providers.google_provider import GoogleProvider
 from app.services.ai_providers.openai_provider import OpenAICompatibleProvider
 
+
+class ProviderNotConfiguredError(Exception):
+    """数据库中没有已启用的 AI Provider 时抛出。
+
+    与 ValueError 区分，便于路由层映射为 503（服务未配置），
+    而非 404（后者保留给"资源不存在"语义）。
+    """
+
+
 # provider_type → 适配器类映射
 PROVIDER_MAP: dict[str, type[BaseAIProvider]] = {
     "openai": OpenAICompatibleProvider,
@@ -65,7 +74,7 @@ async def get_default_provider(db: AsyncSession) -> AIProvider:
     )
     provider = result.scalar_one_or_none()
     if not provider:
-        raise ValueError("未配置 AI 服务商，请先在设置中添加并启用一个 Provider")
+        raise ProviderNotConfiguredError("未配置 AI 服务商，请先在设置中添加并启用一个 Provider")
     return provider
 
 

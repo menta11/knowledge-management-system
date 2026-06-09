@@ -11,6 +11,7 @@ import type { PaginationParams } from '../types';
 export interface DocumentListParams extends PaginationParams {
   content_type?: string;
   tag?: string;
+  search?: string;
 }
 
 export const documentsApi = {

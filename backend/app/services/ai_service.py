@@ -342,6 +342,33 @@ async def find_related(db: AsyncSession, doc_id: uuid.UUID) -> dict:
     return {"related": related}
 
 
+async def ask_about_document(db: AsyncSession, doc_id: uuid.UUID, question: str) -> dict:
+    """基于文档内容回答用户问题（无状态问答，不写入对话历史）。"""
+    doc = await _get_document(db, doc_id)
+
+    from app.services.ai_providers import get_default_adapter
+
+    adapter = await get_default_adapter(db)
+
+    context = (doc.content or "")[:MAX_CONTEXT_CHARS]
+    messages = [
+        {
+            "role": "system",
+            "content": (
+                "你是一个知识管理助手。请基于以下文档内容回答用户的问题。"
+                "如果文档中没有相关信息，请如实说明，不要编造。"
+            ),
+        },
+        {
+            "role": "user",
+            "content": f"标题: {doc.title}\n\n内容:\n{context}\n\n问题: {question}",
+        },
+    ]
+
+    answer, _ = await adapter.chat(messages)
+    return {"answer": answer}
+
+
 # ---------------------------------------------------------------------------
 # 模型列表
 # ---------------------------------------------------------------------------

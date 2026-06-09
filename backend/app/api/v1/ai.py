@@ -10,6 +10,7 @@ from app.models.ai_conversation import AIConversation
 from app.models.user import User
 from app.schemas.ai import (
     AIActionRequest,
+    AIAskRequest,
     AICompareRequest,
     ConversationCreate,
     ConversationResponse,
@@ -17,12 +18,15 @@ from app.schemas.ai import (
     MessageResponse,
 )
 from app.services import ai_service
+from app.services.ai_providers import ProviderNotConfiguredError
 
 router = APIRouter(prefix="/ai", tags=["ai"])
 
 
 def _handle_ai_error(e: Exception):
     """统一的 AI 服务异常 → HTTP 错误映射。"""
+    if isinstance(e, ProviderNotConfiguredError):
+        raise HTTPException(status_code=503, detail=str(e))
     if isinstance(e, ValueError):
         raise HTTPException(status_code=404, detail=str(e))
     if isinstance(e, ConnectionError):
@@ -133,6 +137,18 @@ async def find_related(
 ):
     try:
         return await ai_service.find_related(db, data.document_id)
+    except Exception as e:
+        _handle_ai_error(e)
+
+
+@router.post("/actions/ask")
+async def ask_document(
+    data: AIAskRequest,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    try:
+        return await ai_service.ask_about_document(db, data.document_id, data.question)
     except Exception as e:
         _handle_ai_error(e)
 

@@ -1,6 +1,6 @@
 import uuid
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.document import Document, DocumentVersion
@@ -12,12 +12,16 @@ async def list_documents(
     page: int = 1,
     page_size: int = 20,
     content_type: str | None = None,
+    search: str | None = None,
     sort_by: str = "created_at",
     order: str = "desc",
 ) -> tuple[list[Document], int]:
     query = select(Document).where(Document.owner_id == owner_id)
     if content_type:
         query = query.where(Document.content_type == content_type)
+    if search:
+        pattern = f"%{search}%"
+        query = query.where(or_(Document.title.ilike(pattern), Document.content.ilike(pattern)))
     count_q = select(func.count()).select_from(query.subquery())
     total = (await db.execute(count_q)).scalar() or 0
     col = getattr(Document, sort_by, Document.created_at)

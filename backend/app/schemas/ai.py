@@ -44,3 +44,8 @@ class AIActionRequest(BaseModel):
 class AICompareRequest(BaseModel):
     document_id_a: uuid.UUID
     document_id_b: uuid.UUID
+
+
+class AIAskRequest(BaseModel):
+    document_id: uuid.UUID
+    question: str

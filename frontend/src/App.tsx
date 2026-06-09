@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, Outlet } from 'react-router-dom';
 import { App as AntApp, ConfigProvider } from 'antd';
 import zhCN from 'antd/locale/zh_CN';
@@ -36,6 +37,17 @@ function GuestRoute() {
 }
 
 function App() {
+  const loadUser = useAuthStore((s) => s.loadUser);
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+
+  // 启动时若已有 token 但 user 未加载（如刷新页面），重新拉取用户信息，
+  // 避免侧边栏头像等依赖 user 的组件长时间显示 fallback。
+  useEffect(() => {
+    if (isAuthenticated) {
+      loadUser();
+    }
+  }, [isAuthenticated, loadUser]);
+
   return (
     <ConfigProvider
       locale={zhCN}

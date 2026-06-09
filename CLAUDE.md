@@ -187,7 +187,7 @@ knowledge-management-system/
 
 **标签 `/api/v1/tags`（5个）：** 列表, 创建, 更新, 删除, 标签下文档
 
-**AI `/api/v1/ai`（10个）：** 对话列表, 创建对话, 删除对话, 消息历史, 发送消息(SSE流式), 总结文档, 生成标签, 对比文档, 发现关联, 可用模型列表
+**AI `/api/v1/ai`（11个）：** 对话列表, 创建对话, 删除对话, 消息历史, 发送消息(SSE流式), 总结文档, 生成标签, 对比文档, 发现关联, **文档问答**, 可用模型列表
 
 **图谱 `/api/v1/graph`（6个）：** 全图数据, 节点详情, 创建边, 更新边, 删除边, 统计
 
@@ -212,7 +212,7 @@ knowledge-management-system/
    - `OpenAICompatibleProvider` — 覆盖 openai / deepseek / ollama / openai_compatible
    - `AnthropicProvider` — Anthropic Claude（system prompt 独立参数处理）
    - `GoogleProvider` — 继承 OpenAICompatibleProvider，使用 Google OpenAI 兼容端点
-2. **AI Service 层**（`services/ai_service.py`）：对话管理 + 四大 AI 操作（总结/标签/对比/关联）
+2. **AI Service 层**（`services/ai_service.py`）：对话管理 + 五大 AI 操作（总结/标签/对比/关联/问答）
 3. **前端组件层**：ChatPanel / ModelSelector / MessageBubble / QuickPrompts
 
 ### Provider 工厂与解析
@@ -239,12 +239,13 @@ knowledge-management-system/
 | Ollama | `llama3`（本地） |
 | OpenAI 兼容 | `gpt-3.5-turbo`（用户自定义） |
 
-### 四大 AI 操作
+### 五大 AI 操作
 
 1. **总结文档**（POST /ai/actions/summarize）：结构化摘要，自动回填 `document.summary`
 2. **生成标签**（POST /ai/actions/tags）：LLM 分析内容生成标签，自动创建不存在的 Tag 并关联
 3. **对比文档**（POST /ai/actions/compare）：两篇文档的差异分析报告
 4. **发现关联**（POST /ai/actions/relate）：LLM 推荐关联文档（简单版，无需 embedding）
+5. **文档问答**（POST /ai/actions/ask）：基于单篇文档内容的无状态问答（不写入对话历史）
 
 ### AI 模型扩展流程
 
@@ -254,7 +255,7 @@ knowledge-management-system/
 
 ### 路由层错误处理
 
-AI 操作端点统一异常映射：`ValueError` → 404 / `ConnectionError` → 503 / `RuntimeError` → 502
+AI 操作端点统一异常映射：`ProviderNotConfiguredError` → 503 / `ValueError` → 404 / `ConnectionError` → 503 / `RuntimeError` → 502
 
 ## 实现状态
 

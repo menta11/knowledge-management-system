@@ -79,8 +79,8 @@ function AITab({ documentId }: { documentId: string; messageApi: ReturnType<type
     setLoading(true);
 
     try {
-      const res = await aiApi.summarize({ document_id: documentId });
-      setMessages((prev) => [...prev, { role: 'assistant', content: res.summary }]);
+      const res = await aiApi.ask({ document_id: documentId, question: input });
+      setMessages((prev) => [...prev, { role: 'assistant', content: res.answer }]);
     } catch {
       setMessages((prev) => [...prev, { role: 'assistant', content: 'AI 请求失败，请检查 AI 提供商配置。' }]);
     } finally {

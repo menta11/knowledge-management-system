@@ -46,6 +46,10 @@ export const aiApi = {
     return apiClient.post('/ai/actions/relate', data).then((res) => res.data);
   },
 
+  ask(data: { document_id: string; question: string }): Promise<{ answer: string }> {
+    return apiClient.post('/ai/actions/ask', data).then((res) => res.data);
+  },
+
   models(): Promise<unknown[]> {
     return apiClient.get('/ai/models').then((res) => res.data);
   },
