@@ -40,6 +40,9 @@ apiClient.interceptors.request.use((config) => {
   return config;
 });
 
+// 公开端点：这些路径的 401 不应触发 token 刷新逻辑
+const PUBLIC_AUTH_ENDPOINTS = ['/auth/login', '/auth/register'];
+
 // 响应拦截器：401 自动刷新 token
 let isRefreshing = false;
 let failedQueue: Array<{
@@ -65,6 +68,12 @@ apiClient.interceptors.response.use(
 
     // 非 401 错误直接抛出
     if (error.response?.status !== 401) {
+      return Promise.reject(error);
+    }
+
+    // 公开认证端点的 401（登录/注册失败）直接抛出，不触发刷新逻辑
+    const requestUrl: string = originalRequest.url || '';
+    if (PUBLIC_AUTH_ENDPOINTS.some((ep) => requestUrl.includes(ep))) {
       return Promise.reject(error);
     }
 

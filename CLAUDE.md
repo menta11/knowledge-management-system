@@ -70,6 +70,16 @@ knowledge-management-system/
 │       ├── styles/            # Design Tokens
 │       ├── types/             # TypeScript 类型定义（9 文件）
 │       └── utils/             # 工具函数
+│   └── tests/                 # 前端测试（Vitest + RTL + MSW）
+│       ├── setup.ts           # 全局 setup（jest-dom + matchMedia mock + MSW）
+│       ├── msw-handlers.ts    # MSW 默认 API handlers
+│       ├── msw-server.ts      # MSW server 实例
+│       ├── test-utils.tsx     # renderWithProviders / renderWithRoutes
+│       ├── factories.ts       # 测试数据工厂
+│       └── auth/              # 登录注册测试（已完成）
+│           ├── 01-登录注册.md  # 测试文档 v2.0
+│           ├── Login.test.tsx  # 6 个用例
+│           └── Register.test.tsx # 9 个用例
 ├── backend/
 │   └── app/
 │       ├── core/              # 核心配置（DB、安全、依赖注入）
@@ -271,7 +281,7 @@ AI 操作端点统一异常映射：`ProviderNotConfiguredError` → 503 / `Valu
 - ✅ 13 张表 ORM 模型 + 数据库迁移已生成并执行
 - ✅ 8 个路由模块、~50 个端点（完整 CRUD + 版本管理 + 收藏 + 分享 + 评论）
 - ✅ JWT 双 Token 认证（bcrypt 直接调用 + access/refresh）
-- ✅ 错误消息中文化（auth.py + dependencies.py，2026-06-11）
+- ✅ 错误消息中文化（auth.py + dependencies.py，2026-06-10）
 - ✅ 全文搜索（PostgreSQL `plainto_tsquery`）
 - ✅ AI Provider 适配器层（BaseAIProvider + OpenAI/Anthropic/Google 适配器 + 工厂函数）
 - ✅ AI 服务方法（对话、总结、���签、对比、关联）已接入真实 Provider
@@ -285,6 +295,7 @@ AI 操作端点统一异常映射：`ProviderNotConfiguredError` → 503 / `Valu
 - ✅ 路由 + 布局（AppLayout/Sidebar + AuthLayout）
 - ✅ TypeScript 类型定义（`types/` 目录，与后端 schema 对应）
 - ✅ Axios API 层（`api/` 目录，8 个模块 + 401 自动刷新拦截器）
+- ✅ 401 拦截器公开端点白名单（`/auth/login`、`/auth/register` 的 401 直接抛出不触发刷新）
 - ✅ Vite 代理（`/api` → `http://localhost:8000`）
 - ✅ Zustand 状态管理（authStore + documentStore + aiStore）
 - ✅ 登录注册页面（Ant Design Form + 表单验证）
@@ -302,40 +313,52 @@ AI 操作端点统一异常映射：`ProviderNotConfiguredError` → 503 / `Valu
 
 ### 测试
 
+**后端测试：**
 - ✅ 测试基础设施（PostgreSQL + asyncpg + NullPool，`kms_test` 测试库）
 - ✅ 认证模块测试完成（27 用例：20 passed + 7 skipped，`tests/auth/`）
 - ⚠️ 其余 7 个模块测试待编写（documents/tags/ai/graph/collaboration/search/settings）
 
-**测试目录结构（按模块子目录组织）：**
+**前端测试：**
+- ✅ 测试基础设施（Vitest + RTL + MSW + jsdom，`frontend/tests/`）
+- ✅ 登录注册测试完成（15 用例全部 passed，`tests/auth/`）
+- ⚠️ 其余模块测试待编写（知识库/编辑器/AI对话/图谱/标签/收藏等）
+
+**测试目录结构（前后端对称，按模块子目录组织）：**
 ```
 backend/tests/
 ├── conftest.py          # 全局 fixture（DB、session、client、数据清零）
 ├── factories.py         # 全局工厂函数
-├── auth/                # 认证模块（已完成）
-│   ├── conftest.py      # 认证专属 fixture
-│   ├── test_auth.py     # 27 用例
-│   └── 01-认证模块.md   # 测试文档
-├── documents/           # 文档模块（待编写）
-├── tags/                # 标签模块（待编写）
-└── ...
+└── auth/                # 认证模块（已完成）
+    ├── conftest.py      # 认证专属 fixture
+    ├── test_auth.py     # 27 用例
+    └── 01-认证模块.md   # 测试文档
+
+frontend/tests/
+├── setup.ts             # 全局 setup（jest-dom + matchMedia mock + MSW）
+├── msw-handlers.ts      # MSW 默认 API handlers
+├── msw-server.ts        # MSW server 实例
+├── test-utils.tsx       # renderWithProviders / renderWithRoutes
+├── factories.ts         # 测试数据工厂
+└── auth/                # 登录注册（已完成）
+    ├── 01-登录注册.md   # 测试文档 v2.0
+    ├── Login.test.tsx   # 6 用例
+    └── Register.test.tsx # 9 用例
 ```
 
 **运行测试：**
 ```bash
-# 前置：创建测试数据库
-# psql -c "CREATE DATABASE kms_test OWNER kms_user"
+# 后端测试
+cd backend
+pip install freezegun                # 安装测试依赖
+pytest tests/auth/ -v                # 单个模块
+pytest -v                            # 全部
+pytest -v -rs                        # 含跳过统计
 
-# 安装测试依赖
-pip install freezegun
-
-# 运行单个模块
-cd backend && pytest tests/auth/ -v
-
-# 运行所有测试
-pytest -v
-
-# 含跳过用例统计
-pytest -v -rs
+# 前端测试
+cd frontend
+npm run test                         # 全部（vitest run）
+npm run test:watch                   # 监听模式
+npx vitest tests/auth/ -v            # 单个模块
 ```
 
 ### 已修复的代码问题
@@ -354,12 +377,18 @@ pytest -v -rs
 - 无 Provider 错误码：新增 `ProviderNotConfiguredError`，`get_default_provider` 改抛它，映射为 503（原误为 404）
 - `App.tsx` 启动时调用 `loadUser`：修复刷新后 `user` 为 null、侧边栏头像 fallback
 
-**2026-06-11 认证测试轮：**
+**2026-06-10 认证测试轮：**
 - 错误消息中文化：`auth.py`（7 处）+ `dependencies.py`（4 处）英→中
 - `change-password` 响应格式统一：`{"message": ...}` → `{"detail": ...}`
 - 测试基础设施重写：SQLite → PostgreSQL + asyncpg + NullPool（解决跨 event loop 冲突）
 - 认证模块测试文档重设计（v2.0）：基于实际代码，混合策略（18 可执行 + 7 skip）
 - 测试目录按模块子目录组织：`tests/auth/`、`tests/documents/` 等
+
+**2026-06-10 前端测试轮：**
+- 前端测试基础设施搭建：Vitest + RTL + MSW + jsdom（`frontend/tests/`）
+- 登录注册测试完成：15 用例全部 passed（Login 6 + Register 9）
+- 修复 401 拦截器 bug：`client.ts` 新增公开端点白名单（`/auth/login`、`/auth/register`），登录/注册失败的 401 不再触发 token 刷新和页面跳转
+- 前端测试文档 v2.0：基于实际代码重设计（`frontend/tests/auth/01-登录注册.md`）
 
 ## 待实现功能
 
@@ -375,7 +404,7 @@ pytest -v -rs
 
 ## 已知问题（待排查）
 
-- **UI 登录后弹回登录页（无报错）**：登录 API 本身已验证可用（`verifybot` / `Test1234!` 返回 200 + token），问题在前端。排查方向：①8000 后端是否真的在运行（Vite 代理 `/api` → 8000）；②`frontend/src/api/client.ts` 的 401 拦截器是否在登录后被误触发并清 token 跳 `/login`；③`App.tsx` 新增的 `loadUser` 启动副作用（最新改动，若登录后 getMe 失败会清 token 并跳回登录）。详见 `docs/superpowers/handoffs/` 接手文档。
+- **UI 登录后弹回登录页（无报错）**：登录 API 本身已验证可用（`verifybot` / `Test1234!` 返回 200 + token），问题在前端。排查方向：①8000 后端是否真的在运行（Vite 代理 `/api` → 8000）；②`App.tsx` 新增的 `loadUser` 启动副作用（若登录后 getMe 失败会清 token 并跳回登录）。详见 `docs/superpowers/handoffs/` 接手文档。
 
 ## 开发约定
 
@@ -384,4 +413,4 @@ pytest -v -rs
 
 ---
 
-> 此文件随开发进度同步更新，最后更新：2026-06-10 认证测试轮（错误消息中文化 + 测试基础设施 + 认证模块测试完成）
+> 此文件随开发进度同步更新，最后更新：2026-06-10 前端测试轮（前端测试基础设施 + 登录注册测试 + 401 拦截器 bug 修复）
