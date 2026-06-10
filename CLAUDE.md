@@ -70,16 +70,21 @@ knowledge-management-system/
 │       ├── styles/            # Design Tokens
 │       ├── types/             # TypeScript 类型定义（9 文件）
 │       └── utils/             # 工具函数
-│   └── tests/                 # 前端测试（Vitest + RTL + MSW）
+│   └── tests/                 # 前端单元测试（Vitest + RTL + MSW）
 │       ├── setup.ts           # 全局 setup（jest-dom + matchMedia mock + MSW）
 │       ├── msw-handlers.ts    # MSW 默认 API handlers
 │       ├── msw-server.ts      # MSW server 实例
-│       ├── test-utils.tsx     # renderWithProviders / renderWithRoutes
+│       ├��─ test-utils.tsx     # renderWithProviders / renderWithRoutes
 │       ├── factories.ts       # 测试数据工厂
 │       └── auth/              # 登录注册测试（已完成）
 │           ├── 01-登录注册.md  # 测试文档 v2.0
 │           ├── Login.test.tsx  # 6 个用例
 │           └── Register.test.tsx # 9 个用例
+│   └── e2e/                   # E2E 测试（Playwright，详见 e2e/CLAUDE.md）
+│       ├── pages/             # Page Object Model
+│       ├── fixtures/          # 自定义 fixtures（自动 DB 清理 + POM 注入）
+│       ├── helpers/           # DB 清理工具（pg 直连 kms_test）
+│       └── auth/              # 登录注册 E2E（14 用例）
 ├── backend/
 │   └── app/
 │       ├── core/              # 核心配置（DB、安全、依赖注入）
@@ -318,10 +323,16 @@ AI 操作端点统一异常映射：`ProviderNotConfiguredError` → 503 / `Valu
 - ✅ 认证模块测试完成（27 用例：20 passed + 7 skipped，`tests/auth/`）
 - ⚠️ 其余 7 个模块测试待编写（documents/tags/ai/graph/collaboration/search/settings）
 
-**前端测试：**
+**前端单元测试：**
 - ✅ 测试基础设施（Vitest + RTL + MSW + jsdom，`frontend/tests/`）
 - ✅ 登录注册测试完成（15 用例全部 passed，`tests/auth/`）
 - ⚠️ 其余模块测试待编写（知识库/编辑器/AI对话/图谱/标签/收藏等）
+
+**E2E 测试（Playwright）：**
+- ✅ 测试基础设施（Playwright + Chromium + POM 模式 + pg 直连 kms_test 清理，`frontend/e2e/`）
+- ✅ 登录注册 E2E 完成（14 用例全部 passed）
+- ⚠️ 其余模块 E2E 待编写
+- 📖 详细指南见 `frontend/e2e/CLAUDE.md`
 
 **测试目录结构（前后端对称，按模块子目录组织）：**
 ```
@@ -349,16 +360,22 @@ frontend/tests/
 ```bash
 # 后端测试
 cd backend
-pip install freezegun                # 安装测试依赖
+pip install freezegun                # 安装测试依���
 pytest tests/auth/ -v                # 单个模块
 pytest -v                            # 全部
 pytest -v -rs                        # 含跳过统计
 
-# 前端测试
+# 前端单元测试
 cd frontend
 npm run test                         # 全部（vitest run）
 npm run test:watch                   # 监听模式
 npx vitest tests/auth/ -v            # 单个模块
+
+# E2E 测试（需要前后端运行中，后端指向 kms_test）
+cd frontend
+npm run test:e2e                     # 全部 E2E
+npx playwright test e2e/auth/ -v     # 单个模块
+npx playwright test --headed         # 可视化浏览器
 ```
 
 ### 已修复的代码问题
@@ -390,6 +407,12 @@ npx vitest tests/auth/ -v            # 单个模块
 - 修复 401 拦截器 bug：`client.ts` 新增公开端点白名单（`/auth/login`、`/auth/register`），登录/注册失败的 401 不再触发 token 刷新和页面跳转
 - 前端测试文档 v2.0：基于实际代码重设计（`frontend/tests/auth/01-登录注册.md`）
 
+**2026-06-10 Playwright E2E 测试轮：**
+- E2E 测试基础设施搭建：Playwright + Chromium + POM 模式 + pg 直连 `kms_test`（`frontend/e2e/`）
+- 登录注册 E2E 测试完成：14 用例全部 passed（Login 6 + Register 8）
+- 自定义 fixture：每条用例自动 TRUNCATE 测试库，保证隔离
+- 详细指南：`frontend/e2e/CLAUDE.md`
+
 ## 待实现功能
 
 - **语义搜索**：需要安装 pgvector + embedding 生成管线 + 向量查询（`generate_embedding` 接口已就绪）
@@ -413,4 +436,4 @@ npx vitest tests/auth/ -v            # 单个模块
 
 ---
 
-> 此文件随开发进度同步更新，最后更新：2026-06-10 前端测试轮（前端测试基础设施 + 登录注册测试 + 401 拦截器 bug 修复）
+> 此文件随开发进度同步更新，最后更新：2026-06-10 Playwright E2E 测试轮（E2E 基础设施 + 登录注册 E2E 14 用例）
