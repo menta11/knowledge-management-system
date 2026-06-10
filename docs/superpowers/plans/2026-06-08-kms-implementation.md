@@ -1,5 +1,7 @@
 # Knowledge Management System — 实施计划
 
+> ✅ **状态（2026-06-10）：本计划 22 个 Task 已全部实现完毕。** 当前代码状态、API 清单、已修复问题以 `CLAUDE.md` 为准；本文件保留为历史实施记录，**无需再据此执行**。下列代码片段为计划草案，与最终实现存在已知出入：`/documents` 路由实际支持 `search` 参数、AI 新增 `/actions/ask` 文档问答端点、无 Provider 时错误码为 503（`ProviderNotConfiguredError`）、`documents` 软删除实际为硬删除。
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** 按照设计文档 `docs/superpowers/specs/2026-06-08-kms-design.md` 从零搭建知识管理系统的后端 API、前端 SPA 和部署环境。

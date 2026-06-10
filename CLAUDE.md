@@ -297,10 +297,16 @@ AI 操作端点统一异常映射：`ProviderNotConfiguredError` → 503 / `Valu
 - `models/ai_conversation.py` — 缺少 `ForeignKey` 导入
 - `models/ai_provider.py` — 缺少 `ForeignKey`、`Enum` 导入
 - `schemas/search.py` — 缺少 `BaseModel` 导入
-- `requirements.txt` — 缺少 `email-validator`（Pydantic `EmailStr` 依赖）
+- `requirements.txt` — 缺少 `email-validator`（Pydantic `EmailStr` 依赖，2026-06-10 已补 `email-validator==2.*`）
 - `migrations/env.py` — 缺少模型导入导致 autogenerate 生成空迁移（已添加 `import app.models`）
 - `core/security.py` — passlib 1.7.4 不兼容 bcrypt 5.x，改用 bcrypt 直接调用
 - `models/document.py` — 暂时注释 embedding 列（pgvector 扩展未安装）
+
+**近期修复（2026-06-10 验证轮，commit `e45256c`）：**
+- 文档列表搜索接通：`/documents` 加 `search` 参数（ilike title/content），`documentStore` 透传 `filters.search`
+- 文档 AI 问答：新增 `POST /ai/actions/ask` 无状态问答端点，`EditorSidePanel` AI Tab 由 summarize 改为真实问答
+- 无 Provider 错误码：新增 `ProviderNotConfiguredError`，`get_default_provider` 改抛它，映射为 503（原误为 404）
+- `App.tsx` 启动时调用 `loadUser`：修复刷新后 `user` 为 null、侧边栏头像 fallback
 
 ## 待实现功能
 
@@ -309,6 +315,10 @@ AI 操作端点统一异常映射：`ProviderNotConfiguredError` → 503 / `Valu
 - **Redis 缓存集成**
 - **分享与评论功能**：文档分享 Modal + 评论组件（前端 API 已就绪，UI 待补）
 
+## 已知问题（待排查）
+
+- **UI 登录后弹回登录页（无报错）**：登录 API 本身已验证可用（`verifybot` / `Test1234!` 返回 200 + token），问题在前端。排查方向：①8000 后端是否真的在运行（Vite 代理 `/api` → 8000）；②`frontend/src/api/client.ts` 的 401 拦截器是否在登录后被误触发并清 token 跳 `/login`；③`App.tsx` 新增的 `loadUser` 启动副作用（最新改动，若登录后 getMe 失败会清 token 并跳回登录）。详见 `docs/superpowers/handoffs/` 接手文档。
+
 ## 开发约定
 
 - Git 用户：menta11 <2696390864@qq.com>
@@ -316,4 +326,4 @@ AI 操作端点统一异常映射：`ProviderNotConfiguredError` → 503 / `Valu
 
 ---
 
-> 此文件随开发进度同步更新，最后更新：AI Provider 集成完成（7 个占位符替换 + 适配器层 + 1M 上下文 + 模型版本更新）
+> 此文件随开发进度同步更新，最后更新：2026-06-10 验证轮（文档搜索/问答接通 + 无 Provider 503 + loadUser + email-validator）

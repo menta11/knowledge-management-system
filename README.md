@@ -36,7 +36,6 @@ cp backend/.env.example backend/.env
 # 4. 后端
 cd backend
 pip install -r requirements.txt
-alembic revision --autogenerate -m "initial"
 alembic upgrade head
 uvicorn app.main:app --reload --port 8000
 
@@ -91,6 +90,7 @@ knowledge-management-system/
 - ✅ 前端 9 个完整业务页面 + 登录注册 + 侧边栏导航
 - ✅ Tiptap 编辑器 + react-force-graph-2d 图谱 + AI 对话界面
 - ✅ AI Provider 适配器层（6 种类型真实 API 调用 + 1M 上下文窗口）
+- ✅ 文档列表搜索（ilike）+ 文档 AI 问答（/ai/actions/ask）已接通
 - ⚠️ pgvector 未安装，语义搜索暂不可用
 
 ## 文档
