@@ -405,6 +405,7 @@ npx playwright test --headed         # 可视化浏览器
 - 前端测试基础设施搭建：Vitest + RTL + MSW + jsdom（`frontend/tests/`）
 - 登录注册测试完成：15 用例全部 passed（Login 6 + Register 9）
 - 修复 401 拦截器 bug：`client.ts` 新增公开端点白名单（`/auth/login`、`/auth/register`），登录/注册失败的 401 不再触发 token 刷新和页面跳转
+  - **澄清**：此前文档/接手记录里的「UI 登录后弹回登录页（无报错）」实为误判——真正症状是「登录失败时无错误提示」（拦截器劫持失败响应触发整页刷新，Login 组件 catch 来不及执行）；登录成功一直能正常拿到 token 并跳转文档页。本条即该问题的根因修复
 - 前端测试文档 v2.0：基于实际代码重设计（`frontend/tests/auth/01-登录注册.md`）
 
 **2026-06-10 Playwright E2E 测试轮：**
@@ -424,10 +425,6 @@ npx playwright test --headed         # 可视化浏览器
 - **唯一冲突检查**：`PUT /me` 修改 username/email 时无唯一检查，冲突时 500 应改为 409
 - **refresh Token 轮转**：当前无 Token 轮转/黑名单机制，旧 refresh_token 在有效期内仍可使用
 - **其余 7 个模块测试**：documents/tags/ai/graph/collaboration/search/settings（参照 `tests/auth/` 模式）
-
-## 已知问题（待排查）
-
-- **UI 登录后弹回登录页（无报错）**：登录 API 本身已验证可用（`verifybot` / `Test1234!` 返回 200 + token），问题在前端。排查方向：①8000 后端是否真的在运行（Vite 代理 `/api` → 8000）；②`App.tsx` 新增的 `loadUser` 启动副作用（若登录后 getMe 失败会清 token 并跳回登录）。详见 `docs/superpowers/handoffs/` 接手文档。
 
 ## 开发约定
 
