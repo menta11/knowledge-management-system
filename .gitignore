@@ -12,6 +12,9 @@ venv/
 .venv/
 env/
 
+# Handoffs
+docs/superpowers/handoffs
+
 # IDE
 .vscode/
 .idea/
@@ -60,4 +63,3 @@ coverage/
 tmp/
 temp/
 *.tmp
-docs/superpowers/handoffs/2026-06-11-auth-test-redesign.md
