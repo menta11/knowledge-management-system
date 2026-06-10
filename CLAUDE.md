@@ -78,6 +78,13 @@ knowledge-management-system/
 │       ├── api/v1/            # API 路由（按模块，8 个路由文件）
 │       ├── services/          # 业务逻辑层（7 个 service + ai_providers/ 适配器层）
 │       └── main.py            # FastAPI 入口
+├── backend/tests/             # 测试（按模块子目录组织）
+│   ├── conftest.py            # 全局 fixture（DB、session、client）
+│   ├── factories.py           # 测试数据工厂函数
+│   └── auth/                  # 认证模块测试（已完成）
+│       ├── conftest.py        # 认证专属 fixture（auth_token、second_user 等）
+│       ├── test_auth.py       # 27 个用例（20 可执行 + 7 skip）
+│       └── 01-认证模块.md     # 测试文档
 ├── migrations/                # Alembic 数据库迁移
 ├── docs/                      # 设计文档
 ├── docker-compose.yml         # 本地开发环境
@@ -264,6 +271,7 @@ AI 操作端点统一异常映射：`ProviderNotConfiguredError` → 503 / `Valu
 - ✅ 13 张表 ORM 模型 + 数据库迁移已生成并执行
 - ✅ 8 个路由模块、~50 个端点（完整 CRUD + 版本管理 + 收藏 + 分享 + 评论）
 - ✅ JWT 双 Token 认证（bcrypt 直接调用 + access/refresh）
+- ✅ 错误消息中文化（auth.py + dependencies.py，2026-06-11）
 - ✅ 全文搜索（PostgreSQL `plainto_tsquery`）
 - ✅ AI Provider 适配器层（BaseAIProvider + OpenAI/Anthropic/Google 适配器 + 工厂函数）
 - ✅ AI 服务方法（对话、总结、���签、对比、关联）已接入真实 Provider
@@ -292,6 +300,44 @@ AI 操作端点统一异常映射：`ProviderNotConfiguredError` → 503 / `Valu
 - ✅ 共享组件（DocCard / TopBar / TagPill / AIPanel）
 - ✅ Sidebar 增强（用户头像 + 退出登录）
 
+### 测试
+
+- ✅ 测试基础设施（PostgreSQL + asyncpg + NullPool，`kms_test` 测试库）
+- ✅ 认证模块测试完成（27 用例：20 passed + 7 skipped，`tests/auth/`）
+- ⚠️ 其余 7 个模块测试待编写（documents/tags/ai/graph/collaboration/search/settings）
+
+**测试目录结构（按模块子目录组织）：**
+```
+backend/tests/
+├── conftest.py          # 全局 fixture（DB、session、client、数据清零）
+├── factories.py         # 全局工厂函数
+├── auth/                # 认证模块（已完成）
+│   ├── conftest.py      # 认证专属 fixture
+│   ├── test_auth.py     # 27 用例
+│   └── 01-认证模块.md   # 测试文档
+├── documents/           # 文档模块（待编写）
+├── tags/                # 标签模块（待编写）
+└── ...
+```
+
+**运行测试：**
+```bash
+# 前置：创建测试数据库
+# psql -c "CREATE DATABASE kms_test OWNER kms_user"
+
+# 安装测试依赖
+pip install freezegun
+
+# 运行单个模块
+cd backend && pytest tests/auth/ -v
+
+# 运行所有测试
+pytest -v
+
+# 含跳过用例统计
+pytest -v -rs
+```
+
 ### 已修复的代码问题
 
 - `models/ai_conversation.py` — 缺少 `ForeignKey` 导入
@@ -308,12 +354,24 @@ AI 操作端点统一异常映射：`ProviderNotConfiguredError` → 503 / `Valu
 - 无 Provider 错误码：新增 `ProviderNotConfiguredError`，`get_default_provider` 改抛它，映射为 503（原误为 404）
 - `App.tsx` 启动时调用 `loadUser`：修复刷新后 `user` 为 null、侧边栏头像 fallback
 
+**2026-06-11 认证测试轮：**
+- 错误消息中文化：`auth.py`（7 处）+ `dependencies.py`（4 处）英→中
+- `change-password` 响应格式统一：`{"message": ...}` → `{"detail": ...}`
+- 测试基础设施重写：SQLite → PostgreSQL + asyncpg + NullPool（解决跨 event loop 冲突）
+- 认证模块测试文档重设计（v2.0）：基于实际代码，混合策略（18 可执行 + 7 skip）
+- 测试目录按模块子目录组织：`tests/auth/`、`tests/documents/` 等
+
 ## 待实现功能
 
 - **语义搜索**：需要安装 pgvector + embedding 生成管线 + 向量查询（`generate_embedding` 接口已就绪）
 - **SSE 流式对话**：`chat_stream` 接口已就绪，需新增 SSE 端点 + 前端 EventSource 接收
 - **Redis 缓存集成**
 - **分享与评论功能**：文档分享 Modal + 评论组件（前端 API 已就绪，UI 待补）
+- **密码复杂度校验**：`RegisterRequest` / `ChangePasswordRequest` 无校验（≥ 8 位 + 大小写 + 数字 + 特殊字符），待补 Pydantic validator
+- **用户名格式校验**：`RegisterRequest` 无校验（3-50 字符 + 字母数字下划线），待补 validator
+- **唯一冲突检查**：`PUT /me` 修改 username/email 时无唯一检查，冲突时 500 应改为 409
+- **refresh Token 轮转**：当前无 Token 轮转/黑名单机制，旧 refresh_token 在有效期内仍可使用
+- **其余 7 个模块测试**：documents/tags/ai/graph/collaboration/search/settings（参照 `tests/auth/` 模式）
 
 ## 已知问题（待排查）
 
@@ -326,4 +384,4 @@ AI 操作端点统一异常映射：`ProviderNotConfiguredError` → 503 / `Valu
 
 ---
 
-> 此文件随开发进度同步更新，最后更新：2026-06-10 验证轮（文档搜索/问答接通 + 无 Provider 503 + loadUser + email-validator）
+> 此文件随开发进度同步更新，最后更新：2026-06-10 认证测试轮（错误消息中文化 + 测试基础设施 + 认证模块测试完成）

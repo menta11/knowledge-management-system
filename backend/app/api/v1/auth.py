@@ -24,7 +24,7 @@ async def register(req: RegisterRequest, db: AsyncSession = Depends(get_db)):
         select(User).where((User.username == req.username) | (User.email == req.email))
     )
     if existing.scalar_one_or_none():
-        raise HTTPException(status_code=400, detail="Username or email already registered")
+        raise HTTPException(status_code=400, detail="用户名或邮箱已被注册")
     user = User(
         username=req.username,
         email=req.email,
@@ -41,9 +41,9 @@ async def login(req: LoginRequest, db: AsyncSession = Depends(get_db)):
     result = await db.execute(select(User).where(User.username == req.username))
     user = result.scalar_one_or_none()
     if not user or not verify_password(req.password, user.hashed_password):
-        raise HTTPException(status_code=401, detail="Invalid credentials")
+        raise HTTPException(status_code=401, detail="用户名或密码错误")
     if not user.is_active:
-        raise HTTPException(status_code=403, detail="User is inactive")
+        raise HTTPException(status_code=403, detail="账户已被禁用")
     access_token = create_access_token({"sub": str(user.id)})
     refresh_token = create_refresh_token({"sub": str(user.id)})
     return TokenResponse(access_token=access_token, refresh_token=refresh_token)
@@ -53,12 +53,12 @@ async def login(req: LoginRequest, db: AsyncSession = Depends(get_db)):
 async def refresh(req: RefreshRequest, db: AsyncSession = Depends(get_db)):
     payload = decode_token(req.refresh_token)
     if payload is None or payload.get("type") != "refresh":
-        raise HTTPException(status_code=401, detail="Invalid refresh token")
+        raise HTTPException(status_code=401, detail="无效的刷新令牌")
     user_id = payload.get("sub")
     result = await db.execute(select(User).where(User.id == user_id))
     user = result.scalar_one_or_none()
     if not user:
-        raise HTTPException(status_code=401, detail="User not found")
+        raise HTTPException(status_code=401, detail="用户不存在")
     access_token = create_access_token({"sub": str(user.id)})
     refresh_token = create_refresh_token({"sub": str(user.id)})
     return TokenResponse(access_token=access_token, refresh_token=refresh_token)
@@ -95,7 +95,7 @@ async def change_password(
     db: AsyncSession = Depends(get_db),
 ):
     if not verify_password(req.old_password, current_user.hashed_password):
-        raise HTTPException(status_code=400, detail="Invalid old password")
+        raise HTTPException(status_code=400, detail="旧密码错误")
     current_user.hashed_password = get_password_hash(req.new_password)
     await db.commit()
-    return {"message": "Password changed successfully"}
+    return {"detail": "密码修改成功"}

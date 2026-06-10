@@ -69,6 +69,7 @@ knowledge-management-system/
 │       ├── schemas/   # Pydantic 模型
 │       ├── api/v1/    # API 路由（~50 端点）
 │       └── services/  # 业务逻辑（7 service + ai_providers/ 适配器层）
+├── backend/tests/     # 测试（按模块子目录：auth/ documents/ ...）
 ├── migrations/        # Alembic 数据库迁移
 ├── CLAUDE.md          # 项目设计指南
 └── docs/              # 设计文档
@@ -86,11 +87,12 @@ knowledge-management-system/
 
 ## 实现状态
 
-- ✅ 后端完整 API（8 模块 ~50 端点）+ 13 张表 + JWT 认证
+- ✅ 后端完整 API（8 模块 ~50 端点）+ 13 张表 + JWT 认证 + 错误消息中文化
 - ✅ 前端 9 个完整业务页面 + 登录注册 + 侧边栏导航
 - ✅ Tiptap 编辑器 + react-force-graph-2d 图谱 + AI 对话界面
 - ✅ AI Provider 适配器层（6 种类型真实 API 调用 + 1M 上下文窗口）
 - ✅ 文档列表搜索（ilike）+ 文档 AI 问答（/ai/actions/ask）已接通
+- ✅ 认证模块测试完成（27 用例：20 passed + 7 skipped，PostgreSQL 测试库）
 - ⚠️ pgvector 未安装，语义搜索暂不可用
 
 ## 文档
