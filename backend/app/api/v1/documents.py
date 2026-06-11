@@ -34,6 +34,7 @@ async def list_docs(
     content_type: str | None = None,
     search: str | None = Query(None),
     tag: str | None = Query(None),
+    favorited: bool | None = Query(None),
     sort_by: str = "created_at",
     order: str = "desc",
     current_user: User = Depends(get_current_user),
@@ -41,9 +42,27 @@ async def list_docs(
 ):
     docs, total = await document_service.list_documents(
         db, current_user.id, page, page_size, content_type,
-        search=search, tag=tag, sort_by=sort_by, order=order,
+        search=search, tag=tag, favorited=favorited,
+        sort_by=sort_by, order=order,
     )
-    return DocumentListResponse(total=total, items=docs, page=page, page_size=page_size)
+    items = [
+        DocumentResponse(
+            id=d.id,
+            owner_id=d.owner_id,
+            title=d.title,
+            content=d.content,
+            content_type=d.content_type,
+            summary=d.summary,
+            parent_id=d.parent_id,
+            is_public=d.is_public,
+            version=d.version,
+            is_favorited=getattr(d, "_is_favorited", False),
+            created_at=d.created_at,
+            updated_at=d.updated_at,
+        )
+        for d in docs
+    ]
+    return DocumentListResponse(total=total, items=items, page=page, page_size=page_size)
 
 
 @router.post("", response_model=DocumentResponse, status_code=status.HTTP_201_CREATED)
@@ -182,6 +201,15 @@ async def toggle_favorite(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
+    # 检查文档是否存在
+    doc = await document_service.get_document(db, doc_id)
+    if not doc:
+        raise HTTPException(status_code=404, detail="文档不存在")
+
+    # 非所有者只能收藏公开文档
+    if doc.owner_id != current_user.id and not doc.is_public:
+        raise HTTPException(status_code=403, detail="无权收藏此文档")
+
     result = await db.execute(
         select(Favorite).where(Favorite.user_id == current_user.id, Favorite.document_id == doc_id)
     )
