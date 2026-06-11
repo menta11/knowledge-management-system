@@ -29,7 +29,7 @@ class Document(Base):
     owner = relationship("User", backref="documents")
     versions = relationship("DocumentVersion", backref="document", order_by="DocumentVersion.version_number")
     tags = relationship("Tag", secondary="document_tags", backref="documents")
-    favorites = relationship("User", secondary="favorites", backref="favorites")
+    # favorites relationship 已移除，统一使用显式 Favorite 模型操作
 
 
 class DocumentVersion(Base):
