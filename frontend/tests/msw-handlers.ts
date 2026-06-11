@@ -27,4 +27,19 @@ export const handlers = [
   http.get(`${BASE}/documents`, () =>
     HttpResponse.json({ total: 0, items: [], page: 1, page_size: 20 })
   ),
+
+  // 文档导入
+  http.post(`${BASE}/documents/import`, () =>
+    HttpResponse.json({
+      document: {
+        id: 'imported-1', owner_id: 'u-1', title: 'test',
+        content: '<p>Imported content</p>', content_type: 'markdown',
+        summary: null, parent_id: null, is_public: false, version: 1,
+        created_at: '2026-06-10T00:00:00Z', updated_at: '2026-06-10T00:00:00Z',
+      },
+      tags: ['Python', '测试'],
+      tag_status: 'generated',
+      message: null,
+    }, { status: 201 })
+  ),
 ];

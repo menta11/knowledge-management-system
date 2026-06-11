@@ -1,20 +1,15 @@
 import { useEffect, useState, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Button, Modal, Form, Input, Select, Pagination, App, Avatar } from 'antd';
-import { PlusOutlined, AppstoreOutlined, UnorderedListOutlined } from '@ant-design/icons';
+import { Button, Modal, Form, Input, Pagination, App, Avatar } from 'antd';
+import { PlusOutlined, AppstoreOutlined, UnorderedListOutlined, UploadOutlined } from '@ant-design/icons';
 import { useDocumentStore } from '../store/documentStore';
 import { useAuthStore } from '../store/authStore';
+import { tagsApi } from '../api/tags';
 import TopBar from '../components/TopBar';
 import DocCard from '../components/DocCard';
 import AIPanel from '../components/AIPanel';
-
-const CONTENT_TYPES = [
-  { key: '', label: '全部' },
-  { key: 'note', label: '笔记' },
-  { key: 'ai_chat', label: 'AI 对话' },
-  { key: 'markdown', label: 'Markdown' },
-  { key: 'rich_text', label: '富文本' },
-];
+import ImportDocumentsModal from '../components/ImportDocumentsModal';
+import type { Tag } from '../types';
 
 export default function KnowledgeBase() {
   const navigate = useNavigate();
@@ -30,6 +25,8 @@ export default function KnowledgeBase() {
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [createForm] = Form.useForm();
   const [creating, setCreating] = useState(false);
+  const [importModalOpen, setImportModalOpen] = useState(false);
+  const [allTags, setAllTags] = useState<Tag[]>([]);
 
   useEffect(() => {
     fetchDocuments();
@@ -45,11 +42,16 @@ export default function KnowledgeBase() {
     return () => clearTimeout(timer);
   }, [searchValue]);
 
+  // 加载标签列表供筛选
+  useEffect(() => {
+    tagsApi.list().then(setAllTags).catch(() => setAllTags([]));
+  }, []);
+
   const handleCreateDocument = useCallback(async () => {
     try {
       const values = await createForm.validateFields();
       setCreating(true);
-      const doc = await createDocument(values);
+      const doc = await createDocument({ title: values.title });
       setCreateModalOpen(false);
       createForm.resetFields();
       messageApi.success('文档创建成功');
@@ -87,6 +89,13 @@ export default function KnowledgeBase() {
         actions={
           <>
             <Button
+              icon={<UploadOutlined />}
+              onClick={() => setImportModalOpen(true)}
+              style={{ borderRadius: 8 }}
+            >
+              导入文档
+            </Button>
+            <Button
               type="primary"
               icon={<PlusOutlined />}
               onClick={() => setCreateModalOpen(true)}
@@ -117,23 +126,40 @@ export default function KnowledgeBase() {
             </p>
           </div>
 
-          {/* 过滤标签 + 视图切换 */}
+          {/* 标签筛选芯片 + 视图切换 */}
           <div style={{ display: 'flex', alignItems: 'center', marginBottom: 20 }}>
-            <div style={{ display: 'flex', gap: 6 }}>
-              {CONTENT_TYPES.map((ct) => (
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+              <button
+                onClick={() => setFilters({ tag: undefined })}
+                style={{
+                  padding: '5px 14px', borderRadius: 20, fontSize: 12,
+                  cursor: 'pointer', border: 'none', transition: 'all 0.15s',
+                  background: !filters.tag ? 'var(--color-primary)' : 'var(--color-bg-hover)',
+                  color: !filters.tag ? '#fff' : 'var(--color-text-secondary)',
+                }}
+              >
+                全部
+              </button>
+              {allTags.slice(0, 10).map((tag) => (
                 <button
-                  key={ct.key}
-                  onClick={() => setFilters({ content_type: ct.key || undefined })}
+                  key={tag.id}
+                  onClick={() => setFilters({ tag: tag.name })}
                   style={{
                     padding: '5px 14px', borderRadius: 20, fontSize: 12,
                     cursor: 'pointer', border: 'none', transition: 'all 0.15s',
-                    background: (filters.content_type || '') === ct.key ? 'var(--color-primary)' : 'var(--color-bg-hover)',
-                    color: (filters.content_type || '') === ct.key ? '#fff' : 'var(--color-text-secondary)',
+                    background: filters.tag === tag.name ? 'var(--color-primary)' : 'var(--color-bg-hover)',
+                    color: filters.tag === tag.name ? '#fff' : 'var(--color-text-secondary)',
                   }}
                 >
-                  {ct.label}
+                  {tag.name}
+                  <span style={{ marginLeft: 4, opacity: 0.6, fontSize: 11 }}>{tag.usage_count}</span>
                 </button>
               ))}
+              {allTags.length > 10 && (
+                <a href="/tags" style={{ fontSize: 12, lineHeight: '20px', padding: '5px 8px' }}>
+                  …查看全部
+                </a>
+              )}
             </div>
             <div style={{
               display: 'flex', gap: 2, background: 'var(--color-bg-hover)',
@@ -178,7 +204,7 @@ export default function KnowledgeBase() {
                 暂无文档
               </div>
               <div style={{ fontSize: 13, marginBottom: 20 }}>
-                点击上方「新建文档」开始你的知识管理之旅
+                点击上方「导入文档」或「新建文档」开始你的知识管理之旅
               </div>
               <Button
                 type="primary"
@@ -264,15 +290,11 @@ export default function KnowledgeBase() {
           >
             <Input placeholder="给文档起个名字" />
           </Form.Item>
-          <Form.Item name="content_type" label="文档类型" initialValue="note">
-            <Select options={[
-              { value: 'note', label: '📝 笔记' },
-              { value: 'markdown', label: '📋 Markdown' },
-              { value: 'rich_text', label: '📄 富文本' },
-            ]} />
-          </Form.Item>
         </Form>
       </Modal>
+
+      {/* 导入文档 Modal */}
+      <ImportDocumentsModal open={importModalOpen} onClose={() => setImportModalOpen(false)} />
     </>
   );
 }
