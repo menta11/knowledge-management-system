@@ -52,6 +52,14 @@ export const documentsApi = {
     return apiClient.post(`/documents/${id}/favorite`).then((res) => res.data);
   },
 
+  addTag(docId: string, tagId: string): Promise<Document> {
+    return apiClient.post(`/documents/${docId}/tags`, { tag_id: tagId }).then((res) => res.data);
+  },
+
+  removeTag(docId: string, tagId: string): Promise<Document> {
+    return apiClient.delete(`/documents/${docId}/tags/${tagId}`).then((res) => res.data);
+  },
+
   import(file: File, opts?: { title?: string; parent_id?: string }): Promise<DocumentImportResponse> {
     const form = new FormData();
     form.append('file', file);

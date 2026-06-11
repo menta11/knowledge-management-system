@@ -2,6 +2,7 @@ import uuid
 
 from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import joinedload
 
 from app.models.document import Document
 from app.schemas.document import DocumentResponse
@@ -25,8 +26,9 @@ async def fulltext_search(
     count_q = select(func.count()).select_from(query.subquery())
     total = (await db.execute(count_q)).scalar() or 0
     query = query.offset((page - 1) * page_size).limit(page_size)
+    query = query.options(joinedload(Document.tags))
     result = await db.execute(query)
-    return result.scalars().all(), total
+    return result.unique().scalars().all(), total
 
 
 # TODO: integrate with actual AI provider for embedding generation
@@ -66,8 +68,9 @@ async def get_recent(
 ) -> list[Document]:
     result = await db.execute(
         select(Document)
+        .options(joinedload(Document.tags))
         .where(Document.owner_id == user_id)
         .order_by(Document.updated_at.desc())
         .limit(limit)
     )
-    return result.scalars().all()
+    return result.unique().scalars().all()

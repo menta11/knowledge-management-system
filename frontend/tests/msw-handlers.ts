@@ -5,9 +5,9 @@ const BASE = '/api/v1';
 
 // 默认测试数据
 const defaultDocs = [
-  mockDocument({ id: 'doc-1', title: '机器学习入门', summary: 'ML 基础', updated_at: '2026-06-10T12:00:00Z' }),
+  mockDocument({ id: 'doc-1', title: '机器学习入门', summary: 'ML 基础', tags: [mockTag({ id: 'tag-1', name: 'AI', color: 'blue' })], updated_at: '2026-06-10T12:00:00Z' }),
   mockDocument({ id: 'doc-2', title: '深度学习笔记', summary: 'DL 进阶', updated_at: '2026-06-10T11:00:00Z' }),
-  mockDocument({ id: 'doc-3', title: 'Python 数据处理', summary: 'Pandas 用法', updated_at: '2026-06-10T10:00:00Z' }),
+  mockDocument({ id: 'doc-3', title: 'Python 数据处理', summary: 'Pandas 用法', tags: [mockTag({ id: 'tag-2', name: 'Python', color: 'green' })], updated_at: '2026-06-10T10:00:00Z' }),
 ];
 
 const defaultTags = [
@@ -83,6 +83,36 @@ export const handlers = [
     if (!doc) return HttpResponse.json({ detail: '文档不存在' }, { status: 404 });
     const body = await request.json() as Record<string, unknown>;
     return HttpResponse.json({ ...doc, ...body, updated_at: new Date().toISOString() });
+  }),
+
+  // 给文档添加标签
+  http.post(`${BASE}/documents/:id/tags`, async ({ params, request }) => {
+    const { id } = params;
+    const doc = defaultDocs.find(d => d.id === id);
+    if (!doc) return HttpResponse.json({ detail: '文档不存在' }, { status: 404 });
+    const body = await request.json() as { tag_id: string };
+    const tag = defaultTags.find(t => t.id === body.tag_id);
+    if (!tag) return HttpResponse.json({ detail: '标签不存在' }, { status: 404 });
+    // 将标签添加到文档的 tags 列表中（如果是新标签）
+    const updatedTags = doc.tags.some(t => t.id === tag.id)
+      ? doc.tags
+      : [...doc.tags, tag];
+    const updated = { ...doc, tags: updatedTags };
+    // 更新 defaultDocs 中的缓存
+    const idx = defaultDocs.findIndex(d => d.id === id);
+    if (idx !== -1) defaultDocs[idx] = updated as typeof defaultDocs[0];
+    return HttpResponse.json(updated);
+  }),
+
+  // 从文档移除标签
+  http.delete(`${BASE}/documents/:id/tags/:tagId`, ({ params }) => {
+    const { id, tagId } = params;
+    const doc = defaultDocs.find(d => d.id === id);
+    if (!doc) return HttpResponse.json({ detail: '文档不存在' }, { status: 404 });
+    const updated = { ...doc, tags: doc.tags.filter(t => t.id !== tagId) };
+    const idx = defaultDocs.findIndex(d => d.id === id);
+    if (idx !== -1) defaultDocs[idx] = updated as typeof defaultDocs[0];
+    return HttpResponse.json(updated);
   }),
 
   // 创建文档
