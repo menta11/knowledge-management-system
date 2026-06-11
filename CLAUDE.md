@@ -327,7 +327,8 @@ AI 操作端点统一异常映射：`ProviderNotConfiguredError` → 503 / `Valu
 **后端测试：**
 - ✅ 测试基础设施（PostgreSQL + asyncpg + NullPool，`kms_test` 测试库）
 - ✅ 认证模块测试完成（27 用例：20 passed + 7 skipped，`tests/auth/`）
-- ⚠️ 其余 7 个模块测试待编写（documents/tags/ai/graph/collaboration/search/settings）
+- ✅ 文档模块测试完成（89 用例：81 passed + 8 skipped，`tests/documents/`）
+- ⚠️ 其余 6 个模块测试待编写（tags/ai/graph/collaboration/search/settings）
 
 **前端单元测试：**
 - ✅ 测试基础设施（Vitest + RTL + MSW + jsdom，`frontend/tests/`）
@@ -345,10 +346,16 @@ AI 操作端点统一异常映射：`ProviderNotConfiguredError` → 503 / `Valu
 backend/tests/
 ├── conftest.py          # 全局 fixture（DB、session、client、数据清零）
 ├── factories.py         # 全局工厂函数
-└── auth/                # 认证模块（已完成）
-    ├── conftest.py      # 认证专属 fixture
-    ├── test_auth.py     # 27 用例
-    └── 01-认证模块.md   # 测试文档
+├── auth/                # 认证模块（已完成）
+│   ├── conftest.py      # 认证专属 fixture
+│   ├── test_auth.py     # 27 用例
+│   └── 01-认证模块.md   # 测试文档
+└── documents/           # 文档模块（已完成）
+    ├── conftest.py      # 文档专属 fixture（auth_headers, second_user, tagged_docs 等）
+    ├── test_documents.py # CRUD + 列表 + 版本 + 收藏 + 树状目录（44 用例）
+    ├── test_import.py   # 导入端点 + 标签筛选（10 用例）
+    ├── test_parsers.py  # 全格式解析器（36 用例）
+    └── 01-文档模块.md   # 测试文档 v2.0
 
 frontend/tests/
 ├── setup.ts             # 全局 setup（jest-dom + matchMedia mock + MSW）
@@ -368,6 +375,7 @@ frontend/tests/
 cd backend
 pip install freezegun                # 安装测试依���
 pytest tests/auth/ -v                # 单个模块
+pytest tests/documents/ -v           # 单个模块
 pytest -v                            # 全部
 pytest -v -rs                        # 含跳过统计
 
@@ -447,4 +455,4 @@ npx playwright test --headed         # 可视化浏览器
 
 ---
 
-> 此文件随开发进度同步更新，最后更新：2026-06-11 文档导入+AI自动打标签+标签筛选轮（7 种格式导入 + 自动打标签 + 标签芯片筛选 + 46 后端/18 前端用例）
+> 此文件随开发进度同步更新，最后更新：2026-06-11 文档模块测试轮（89 用例：CRUD + 导入 + 解析器 + 标签筛选，81 passed + 8 skipped）
