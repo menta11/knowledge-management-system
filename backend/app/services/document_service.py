@@ -3,7 +3,7 @@ import uuid
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.document import Document, DocumentTag, DocumentVersion
+from app.models.document import Document, DocumentTag, Favorite
 from app.models.tag import Tag
 
 
@@ -15,6 +15,7 @@ async def list_documents(
     content_type: str | None = None,
     search: str | None = None,
     tag: str | None = None,
+    favorited: bool | None = None,
     sort_by: str = "created_at",
     order: str = "desc",
 ) -> tuple[list[Document], int]:
@@ -30,13 +31,33 @@ async def list_documents(
             .join(Tag, DocumentTag.tag_id == Tag.id)
             .where(Tag.name == tag)
         )
+    if favorited:
+        query = query.join(Favorite, Favorite.document_id == Document.id).where(
+            Favorite.user_id == owner_id
+        )
+
     count_q = select(func.count()).select_from(query.subquery())
     total = (await db.execute(count_q)).scalar() or 0
     col = getattr(Document, sort_by, Document.created_at)
     query = query.order_by(col.desc() if order == "desc" else col.asc())
     query = query.offset((page - 1) * page_size).limit(page_size)
     result = await db.execute(query)
-    return result.scalars().all(), total
+    docs = list(result.scalars().all())
+
+    # 查询当前用户对这批文档的收藏状态
+    if docs:
+        doc_ids = [d.id for d in docs]
+        fav_result = await db.execute(
+            select(Favorite.document_id).where(
+                Favorite.user_id == owner_id,
+                Favorite.document_id.in_(doc_ids),
+            )
+        )
+        favorited_ids = {row[0] for row in fav_result.all()}
+        for doc in docs:
+            doc._is_favorited = doc.id in favorited_ids
+
+    return docs, total
 
 
 async def create_document(db: AsyncSession, owner_id: uuid.UUID, data: dict) -> Document:
