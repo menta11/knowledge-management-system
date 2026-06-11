@@ -17,7 +17,7 @@ class Document(Base):
     owner_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=False, index=True)
     title: Mapped[str] = mapped_column(String(500), nullable=False)
     content = Column(Text)
-    content_type = mapped_column(Enum("note", "ai_chat", "markdown", "rich_text", name="content_type"), nullable=False)
+    content_type = mapped_column(Enum("note", "ai_chat", "markdown", "rich_text", "pdf", "docx", "xlsx", "pptx", "html", "plain_text", name="content_type"), nullable=False)
     summary = Column(Text)
     parent_id = mapped_column(UUID(as_uuid=True), ForeignKey("documents.id"), nullable=True)
     is_public: Mapped[bool] = mapped_column(Boolean, default=False)

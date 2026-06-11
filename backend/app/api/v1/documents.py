@@ -1,6 +1,6 @@
 import uuid
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -10,12 +10,19 @@ from app.models.document import DocumentVersion, Favorite
 from app.models.user import User
 from app.schemas.document import (
     DocumentCreate,
+    DocumentImportResponse,
     DocumentListResponse,
     DocumentResponse,
     DocumentUpdate,
     VersionResponse,
 )
 from app.services import document_service
+from app.services.import_service import import_document, FileTooLargeError
+from app.services.parsers import (
+    EmptyContentError,
+    ParseError,
+    UnsupportedFormatError,
+)
 
 router = APIRouter(prefix="/documents", tags=["documents"])
 
@@ -46,6 +53,41 @@ async def create_doc(
 ):
     doc = await document_service.create_document(db, current_user.id, data.model_dump())
     return doc
+
+
+@router.post("/import", response_model=DocumentImportResponse, status_code=status.HTTP_201_CREATED)
+async def import_doc(
+    file: UploadFile = File(...),
+    title: str | None = Form(None),
+    parent_id: uuid.UUID | None = Form(None),
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    try:
+        raw = await file.read()
+        result = await import_document(
+            db=db,
+            owner_id=current_user.id,
+            filename=file.filename or "未命名文档",
+            raw=raw,
+            title_override=title,
+            parent_id=parent_id,
+        )
+    except UnsupportedFormatError as e:
+        raise HTTPException(status_code=415, detail=str(e))
+    except FileTooLargeError as e:
+        raise HTTPException(status_code=413, detail=str(e))
+    except EmptyContentError as e:
+        raise HTTPException(status_code=422, detail=str(e))
+    except ParseError as e:
+        raise HTTPException(status_code=422, detail=str(e))
+
+    return DocumentImportResponse(
+        document=result.document,
+        tags=result.tags,
+        tag_status=result.tag_status,
+        message=result.message,
+    )
 
 
 @router.get("/tree")

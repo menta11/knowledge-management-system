@@ -53,3 +53,10 @@ class VersionResponse(BaseModel):
     created_at: datetime | None = None
 
     model_config = {"from_attributes": True}
+
+
+class DocumentImportResponse(BaseModel):
+    document: DocumentResponse
+    tags: list[str] = []
+    tag_status: str = "skipped"
+    message: str | None = None
