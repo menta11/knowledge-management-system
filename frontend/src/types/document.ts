@@ -46,3 +46,10 @@ export interface DocumentVersion {
   created_by: string | null;
   created_at: string | null;
 }
+
+export interface DocumentImportResponse {
+  document: Document;
+  tags: string[];
+  tag_status: 'generated' | 'skipped';
+  message: string | null;
+}
