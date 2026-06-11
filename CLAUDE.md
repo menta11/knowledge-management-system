@@ -294,6 +294,9 @@ AI 操作端点统一异常映射：`ProviderNotConfiguredError` → 503 / `Valu
 - ⚠️ 语义搜索仍为占位符（需安装 pgvector + embedding 管线）
 - ⚠️ Redis 已配置但未使用
 - ⚠️ documents.embedding 列暂注释（需安装 pgvector）
+- ✅ 文档导入（POST /documents/import + 7 种格式解析器注册表 + 自动 AI 打标签，2026-06-10）
+- ✅ 文档列表标签筛选（GET /documents?tag=xxx + join document_tags，2026-06-10）
+- ✅ content_type ENUM 扩充至 10 个值（+ pdf/docx/xlsx/pptx/html/plain_text，2026-06-10）
 
 ### 前端
 
@@ -314,6 +317,9 @@ AI 操作端点统一异常映射：`ProviderNotConfiguredError` → 503 / `Valu
 - ✅ 标签页面（标签卡片网格 + 创建/编辑/删除 + 标签下文档列表）
 - ✅ 收藏/最近/分享给我的页面（复用 DocCard 组件）
 - ✅ 共享组件（DocCard / TopBar / TagPill / AIPanel）
+- ✅ 文档导入（ImportDocumentsModal + 拖拽多选 + 逐篇进度 + 汇总 toast，2026-06-10）
+- ✅ 知识库页标签筛选芯片（替换 content_type 筛选，2026-06-10）
+- ✅ 创建 Modal 去掉手动类型选择（content_type 改为自动标记，2026-06-10）
 - ✅ Sidebar 增强（用户头像 + 退出登录）
 
 ### 测试
@@ -414,6 +420,14 @@ npx playwright test --headed         # 可视化浏览器
 - 自定义 fixture：每条用例自动 TRUNCATE 测试库，保证隔离
 - 详细指南：`frontend/e2e/CLAUDE.md`
 
+**2026-06-10 文档导入 + AI 自动打标签轮：**
+- 后端：解析器注册表（6 种格式：txt/md/docx/pdf/xlsx+pptx/html）+ `POST /documents/import` 端点
+- 导入后同步自动 AI 打标签（复用 generate_tags）；无 Provider 时跳过并提示
+- content_type ENUM 扩充至 10 个值（pdf/docx/xlsx/pptx/html/plain_text），改为自动格式标记
+- 移除了手动类型选择（创建 Modal 去掉 Select；导入按扩展名自动设）
+- 知识库��筛选条从 content_type 芯片改为标签芯片（tagsApi.list + 标签点击筛选）
+- 后端 46 用例 + 前端 18 用例全部 passed（解析器单测、导入集成、标签筛选、ImportDocumentsModal）
+
 ## 待实现功能
 
 - **语义搜索**：需要安装 pgvector + embedding 生成管线 + 向量查询（`generate_embedding` 接口已就绪）
@@ -433,4 +447,4 @@ npx playwright test --headed         # 可视化浏览器
 
 ---
 
-> 此文件随开发进度同步更新，最后更新：2026-06-10 Playwright E2E 测试轮（E2E 基础设施 + 登录注册 E2E 14 用例）
+> 此文件随开发进度同步更新，最后更新：2026-06-11 文档导入+AI自动打标签+标签筛选轮（7 种格式导入 + 自动打标签 + 标签芯片筛选 + 46 后端/18 前端用例）
