@@ -3,7 +3,8 @@ import uuid
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.document import Document, DocumentVersion
+from app.models.document import Document, DocumentTag, DocumentVersion
+from app.models.tag import Tag
 
 
 async def list_documents(
@@ -13,6 +14,7 @@ async def list_documents(
     page_size: int = 20,
     content_type: str | None = None,
     search: str | None = None,
+    tag: str | None = None,
     sort_by: str = "created_at",
     order: str = "desc",
 ) -> tuple[list[Document], int]:
@@ -22,6 +24,12 @@ async def list_documents(
     if search:
         pattern = f"%{search}%"
         query = query.where(or_(Document.title.ilike(pattern), Document.content.ilike(pattern)))
+    if tag:
+        query = (
+            query.join(DocumentTag, Document.id == DocumentTag.document_id)
+            .join(Tag, DocumentTag.tag_id == Tag.id)
+            .where(Tag.name == tag)
+        )
     count_q = select(func.count()).select_from(query.subquery())
     total = (await db.execute(count_q)).scalar() or 0
     col = getattr(Document, sort_by, Document.created_at)

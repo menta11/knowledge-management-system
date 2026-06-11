@@ -33,6 +33,7 @@ async def list_docs(
     page_size: int = Query(20, ge=1, le=100),
     content_type: str | None = None,
     search: str | None = Query(None),
+    tag: str | None = Query(None),
     sort_by: str = "created_at",
     order: str = "desc",
     current_user: User = Depends(get_current_user),
@@ -40,7 +41,7 @@ async def list_docs(
 ):
     docs, total = await document_service.list_documents(
         db, current_user.id, page, page_size, content_type,
-        search=search, sort_by=sort_by, order=order,
+        search=search, tag=tag, sort_by=sort_by, order=order,
     )
     return DocumentListResponse(total=total, items=docs, page=page, page_size=page_size)
 
