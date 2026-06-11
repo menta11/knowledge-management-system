@@ -94,7 +94,15 @@ export const useAIStore = create<AIState>((set, get) => ({
         sending: false,
       }));
     } catch {
-      set({ sending: false });
+      const errorMsg: AIMessage = {
+        id: `error-${Date.now()}`,
+        conversation_id: currentConversationId,
+        role: 'assistant',
+        content: 'AI 请求失败，请检查 AI 服务商配置是否正确（设置 → AI 模型配置 → 测试连接）。',
+        tokens_used: null,
+        created_at: new Date().toISOString(),
+      };
+      set((state) => ({ messages: [...state.messages, errorMsg], sending: false }));
     }
   },
 }));
