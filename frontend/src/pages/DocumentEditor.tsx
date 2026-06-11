@@ -2,7 +2,7 @@ import { useEffect, useState, useCallback, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { Button, App, Modal, Empty, Spin } from 'antd';
 import {
-  ArrowLeftOutlined, ShareAltOutlined, EllipsisOutlined,
+  ArrowLeftOutlined, ShareAltOutlined, DeleteOutlined,
   CheckCircleOutlined,
 } from '@ant-design/icons';
 import { documentsApi } from '../api/documents';
@@ -95,6 +95,27 @@ export default function DocumentEditor() {
     setDocTags((prev) => prev.filter((t) => t.id !== tagId));
   }, []);
 
+  // 删除文档
+  const handleDelete = useCallback(() => {
+    if (!id) return;
+    Modal.confirm({
+      title: '确认删除',
+      content: `确定要删除「${document?.title}」吗？此操作不可恢复。`,
+      okText: '删除',
+      okType: 'danger',
+      cancelText: '取消',
+      onOk: async () => {
+        try {
+          await documentsApi.delete(id);
+          messageApi.success('文档已删除');
+          navigate('/documents');
+        } catch {
+          messageApi.error('删除失败');
+        }
+      },
+    });
+  }, [id, document, navigate, messageApi]);
+
   if (loading) {
     return (
       <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -153,7 +174,9 @@ export default function DocumentEditor() {
           <Button size="small" icon={<ShareAltOutlined />} style={{ borderRadius: 8 }}>
             分享
           </Button>
-          <Button size="small" icon={<EllipsisOutlined />} style={{ borderRadius: 8 }} />
+          <Button size="small" icon={<DeleteOutlined />} onClick={handleDelete} style={{ borderRadius: 8 }}>
+            删除
+          </Button>
         </div>
       </div>
 
