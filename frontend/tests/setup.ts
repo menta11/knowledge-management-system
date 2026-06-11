@@ -3,6 +3,13 @@ import { cleanup } from '@testing-library/react';
 import { afterEach, beforeAll, afterAll } from 'vitest';
 import { server } from './msw-server';
 
+// jsdom 不提供 ResizeObserver（Ant Design 组件依赖）
+global.ResizeObserver = class ResizeObserver {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+};
+
 // Ant Design 依赖 window.matchMedia（jsdom 不提供）
 Object.defineProperty(window, 'matchMedia', {
   writable: true,

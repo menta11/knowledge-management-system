@@ -1,9 +1,30 @@
 import { http, HttpResponse } from 'msw';
-import { mockUser } from './factories';
+import { mockUser, mockDocument, mockDocumentListResponse, mockDocumentVersion, mockDocumentImportResponse, mockTag } from './factories';
 
 const BASE = '/api/v1';
 
+// 默认测试数据
+const defaultDocs = [
+  mockDocument({ id: 'doc-1', title: '机器学习入门', summary: 'ML 基础', updated_at: '2026-06-10T12:00:00Z' }),
+  mockDocument({ id: 'doc-2', title: '深度学习笔记', summary: 'DL 进阶', updated_at: '2026-06-10T11:00:00Z' }),
+  mockDocument({ id: 'doc-3', title: 'Python 数据处理', summary: 'Pandas 用法', updated_at: '2026-06-10T10:00:00Z' }),
+];
+
+const defaultTags = [
+  mockTag({ id: 'tag-1', name: 'AI', color: 'blue', usage_count: 12 }),
+  mockTag({ id: 'tag-2', name: 'Python', color: 'green', usage_count: 8 }),
+  mockTag({ id: 'tag-3', name: '测试', color: 'orange', usage_count: 3 }),
+];
+
+const defaultVersions = [
+  mockDocumentVersion({ id: 'ver-3', version_number: 3, change_summary: '更新内容', created_at: '2026-06-10T12:00:00Z' }),
+  mockDocumentVersion({ id: 'ver-2', version_number: 2, change_summary: '修改标题', created_at: '2026-06-10T11:00:00Z' }),
+  mockDocumentVersion({ id: 'ver-1', version_number: 1, change_summary: '初始版本', created_at: '2026-06-10T10:00:00Z' }),
+];
+
 export const handlers = [
+  // ─── 认证 ──────────────────────────────────────
+
   // 登录 — 只返回 token（与实际 API 一致）
   http.post(`${BASE}/auth/login`, () =>
     HttpResponse.json({
@@ -23,23 +44,102 @@ export const handlers = [
     HttpResponse.json(mockUser())
   ),
 
-  // 文档列表（防止未拦截请求报错）
-  http.get(`${BASE}/documents`, () =>
-    HttpResponse.json({ total: 0, items: [], page: 1, page_size: 20 })
+  // ─── 文档 ──────────────────────────────────────
+
+  // 文档列表
+  http.get(`${BASE}/documents`, ({ request }) => {
+    const url = new URL(request.url);
+    const search = url.searchParams.get('search');
+    const tag = url.searchParams.get('tag');
+    const page = Number(url.searchParams.get('page')) || 1;
+
+    let filtered = [...defaultDocs];
+    if (search) {
+      filtered = filtered.filter(d => d.title.includes(search) || (d.content || '').includes(search));
+    }
+    // tag 筛选：简化处理，AI 标签匹配 doc-1, Python 标签匹配 doc-3
+    if (tag === 'AI') filtered = filtered.filter(d => d.id === 'doc-1');
+    if (tag === 'Python') filtered = filtered.filter(d => d.id === 'doc-3');
+
+    return HttpResponse.json(mockDocumentListResponse({
+      total: filtered.length,
+      items: filtered,
+      page,
+    }));
+  }),
+
+  // 文档详情
+  http.get(`${BASE}/documents/:id`, ({ params }) => {
+    const { id } = params;
+    const doc = defaultDocs.find(d => d.id === id);
+    if (doc) return HttpResponse.json(doc);
+    return HttpResponse.json({ detail: '文档不存在' }, { status: 404 });
+  }),
+
+  // 更新文档
+  http.put(`${BASE}/documents/:id`, async ({ params, request }) => {
+    const { id } = params;
+    const doc = defaultDocs.find(d => d.id === id);
+    if (!doc) return HttpResponse.json({ detail: '文档不存在' }, { status: 404 });
+    const body = await request.json() as Record<string, unknown>;
+    return HttpResponse.json({ ...doc, ...body, updated_at: new Date().toISOString() });
+  }),
+
+  // 创建文档
+  http.post(`${BASE}/documents`, async ({ request }) => {
+    const body = await request.json() as Record<string, unknown>;
+    return HttpResponse.json(mockDocument({
+      id: 'doc-new',
+      title: (body.title as string) || '无标题文档',
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    }), { status: 201 });
+  }),
+
+  // 删除文档
+  http.delete(`${BASE}/documents/:id`, () =>
+    new HttpResponse(null, { status: 204 })
+  ),
+
+  // 文档版本列表
+  http.get(`${BASE}/documents/:id/versions`, () =>
+    HttpResponse.json(defaultVersions)
+  ),
+
+  // 收藏/取消收藏
+  http.post(`${BASE}/documents/:id/favorite`, () =>
+    HttpResponse.json({ favorited: true })
   ),
 
   // 文档导入
   http.post(`${BASE}/documents/import`, () =>
+    HttpResponse.json(mockDocumentImportResponse(), { status: 201 })
+  ),
+
+  // ─── 标签 ──────────────────────────────────────
+
+  http.get(`${BASE}/tags`, () =>
+    HttpResponse.json(defaultTags)
+  ),
+
+  // ─── AI ────────────────────────────────────────
+
+  http.post(`${BASE}/ai/actions/ask`, async ({ request }) => {
+    const body = await request.json() as { question?: string };
+    return HttpResponse.json({ answer: `AI 回答：关于「${body.question}」的内容分析...` });
+  }),
+
+  // ─── 图谱 ──────────────────────────────────────
+
+  http.get(`${BASE}/graph`, () =>
     HttpResponse.json({
-      document: {
-        id: 'imported-1', owner_id: 'u-1', title: 'test',
-        content: '<p>Imported content</p>', content_type: 'markdown',
-        summary: null, parent_id: null, is_public: false, version: 1,
-        created_at: '2026-06-10T00:00:00Z', updated_at: '2026-06-10T00:00:00Z',
-      },
-      tags: ['Python', '测试'],
-      tag_status: 'generated',
-      message: null,
-    }, { status: 201 })
+      nodes: [
+        { id: 'doc-1', title: '机器学习入门' },
+        { id: 'doc-2', title: '深度学习笔记' },
+      ],
+      edges: [
+        { id: 'edge-1', source_id: 'doc-1', target_id: 'doc-2', relation_type: 'related_to', weight: 0.8 },
+      ],
+    })
   ),
 ];

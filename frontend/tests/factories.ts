@@ -1,4 +1,6 @@
-import type { User } from '../src/types';
+import type { User, Document, Tag, DocumentVersion, DocumentImportResponse } from '../src/types';
+
+// ─── 用户 ────────────────────────────────────────
 
 /**
  * 创建模拟用户数据
@@ -55,6 +57,94 @@ export function mockRegisterRequest(overrides?: {
     username: 'newuser',
     email: 'new@test.com',
     password: 'Test@123456',
+    ...overrides,
+  };
+}
+
+// ─── 文档 ────────────────────────────────────────
+
+/**
+ * 创建模拟文档数据
+ */
+export function mockDocument(overrides?: Partial<Document> & { _favorited?: boolean }): Document & { _favorited?: boolean } {
+  return {
+    id: 'doc-1',
+    owner_id: 'u-1',
+    title: '测试文档',
+    content: '<p>这是测试内容</p>',
+    content_type: 'note',
+    summary: '文档摘要',
+    parent_id: null,
+    is_public: false,
+    version: 1,
+    created_at: '2026-06-10T10:00:00Z',
+    updated_at: '2026-06-10T12:00:00Z',
+    _favorited: false,
+    ...overrides,
+  };
+}
+
+/**
+ * 创建模拟文档列表响应
+ */
+export function mockDocumentListResponse(overrides?: {
+  total?: number;
+  items?: Document[];
+  page?: number;
+  page_size?: number;
+}) {
+  return {
+    total: 0,
+    items: [],
+    page: 1,
+    page_size: 20,
+    ...overrides,
+  };
+}
+
+/**
+ * 创建模拟文档版本
+ */
+export function mockDocumentVersion(overrides?: Partial<DocumentVersion>): DocumentVersion {
+  return {
+    id: 'ver-1',
+    document_id: 'doc-1',
+    version_number: 1,
+    title: '测试文档',
+    content: '<p>版本内容</p>',
+    change_summary: '初始版本',
+    created_by: 'u-1',
+    created_at: '2026-06-10T10:00:00Z',
+    ...overrides,
+  };
+}
+
+/**
+ * 创建模拟文档导入响应
+ */
+export function mockDocumentImportResponse(overrides?: Partial<DocumentImportResponse>): DocumentImportResponse {
+  return {
+    document: mockDocument({ title: 'imported.md', content_type: 'markdown' }),
+    tags: ['Python', '测试'],
+    tag_status: 'generated',
+    message: null,
+    ...overrides,
+  };
+}
+
+// ─── 标签 ────────────────────────────────────────
+
+/**
+ * 创建模拟标签数据
+ */
+export function mockTag(overrides?: Partial<Tag>): Tag {
+  return {
+    id: 'tag-1',
+    name: '测试标签',
+    color: 'blue',
+    description: null,
+    usage_count: 5,
+    created_at: '2026-06-10T00:00:00Z',
     ...overrides,
   };
 }

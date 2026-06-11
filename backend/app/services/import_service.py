@@ -67,6 +67,10 @@ async def import_document(
         tag_status = "generated"
     except ProviderNotConfiguredError:
         message = "未配置 AI Provider，跳过自动打标签"
+    except ConnectionError:
+        message = "AI 服务连接失败，文档已导入"
+    except RuntimeError:
+        message = "AI 打标签失败，文档已导入"
 
     return ImportResult(
         document=doc,

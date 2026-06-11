@@ -333,7 +333,8 @@ AI 操作端点统一异常映射：`ProviderNotConfiguredError` → 503 / `Valu
 **前端单元测试：**
 - ✅ 测试基础设施（Vitest + RTL + MSW + jsdom，`frontend/tests/`）
 - ✅ 登录注册测试完成（15 用例全部 passed，`tests/auth/`）
-- ⚠️ 其余模块测试待编写（知识库/编辑器/AI对话/图谱/标签/收藏等）
+- ✅ 文档模块测试完成（29 用例：28 passed + 1 skipped，`tests/documents/`）
+- ⚠️ 其余模块测试待编写（AI对话/图谱/标签/收藏等）
 
 **E2E 测试（Playwright）：**
 - ✅ 测试基础设施（Playwright + Chromium + POM 模式 + pg 直连 kms_test 清理，`frontend/e2e/`）
@@ -355,18 +356,23 @@ backend/tests/
     ├── test_documents.py # CRUD + 列表 + 版本 + 收藏 + 树状目录（44 用例）
     ├── test_import.py   # 导入端点 + 标签筛选（10 用例）
     ├── test_parsers.py  # 全格式解析器（36 用例）
-    └── 01-文档模块.md   # 测试文档 v2.0
+    └── 02-文档模块.md   # 测试文档 v2.0
 
 frontend/tests/
-├── setup.ts             # 全局 setup（jest-dom + matchMedia mock + MSW）
-├── msw-handlers.ts      # MSW 默认 API handlers
+├── setup.ts             # 全局 setup（jest-dom + matchMedia + ResizeObserver mock + MSW）
+├── msw-handlers.ts      # MSW 默认 API handlers（认证 + 文档 + 标签 + AI + 图谱）
 ├── msw-server.ts        # MSW server 实例
-├── test-utils.tsx       # renderWithProviders / renderWithRoutes
-├── factories.ts         # 测试数据工厂
-└── auth/                # 登录注册（已完成）
-    ├── 01-登录注册.md   # 测试文档 v2.0
-    ├── Login.test.tsx   # 6 用例
-    └── Register.test.tsx # 9 用例
+├���─ test-utils.tsx       # renderWithProviders / renderWithRoutes / renderWithRouteMatch
+├── factories.ts         # 测试数据工厂（用户 + 文档 + 标签 + 版本 + 导入响应）
+├── auth/                # 登录注册（已完成）
+│   ├── 01-登录注册.md   # 测试文档 v2.0
+│   ├── Login.test.tsx   # 6 用例
+│   └── Register.test.tsx # 9 用例
+└── documents/           # 文档模块（已完成）
+    ├── 02-知识库与编辑器.md # 测试文档 v2.0（29 用例覆盖）
+    ├── KnowledgeBase.test.tsx  # 知识库页面（13 用例）
+    ├── DocumentEditor.test.tsx # 文档编辑器（10 用例）
+    └── ImportDocumentsModal.test.tsx # 导入 Modal（7 用例）
 ```
 
 **运行测试：**
@@ -384,6 +390,7 @@ cd frontend
 npm run test                         # 全部（vitest run）
 npm run test:watch                   # 监听模式
 npx vitest tests/auth/ -v            # 单个模块
+npx vitest tests/documents/ -v      # 单个模块
 
 # E2E 测试（需要前后端运行中，后端指向 kms_test）
 cd frontend
@@ -436,6 +443,13 @@ npx playwright test --headed         # 可视化浏览器
 - 知识库��筛选条从 content_type 芯片改为标签芯片（tagsApi.list + 标签点击筛选）
 - 后端 46 用例 + 前端 18 用例全部 passed（解析器单测、导入集成、标签筛选、ImportDocumentsModal）
 
+**2026-06-11 前端文档模块测试轮：**
+- 前端文档模块测试重写：30 用例（29 passed + 1 skipped），合并原始 02+03 规格文档 + 设计文档
+- 测试文件整合：ImportDocumentsModal.test.tsx 重写（3→7 用例）+ 新增 KnowledgeBase.test.tsx（13 用例）+ DocumentEditor.test.tsx（10 用例）
+- 测试基础设施增强：factories.ts 新增文档/标签工厂 + msw-handlers.ts 全面扩充 + test-utils.tsx 新增 renderWithRouteMatch + setup.ts 新增 ResizeObserver mock
+- 测试文档 v2.0 基于实际代码重写（`frontend/tests/documents/02-知识库与编辑器.md`）
+- **Bug 修复**：`import_service.py` 新增 `ConnectionError` / `RuntimeError` catch（AI 连接失败时文档已入库却报"导入失败"的误判）+ `ImportDocumentsModal.tsx` 透传后端 message 到文件列表和汇总 toast
+
 ## 待实现功能
 
 - **语义搜索**：需要安装 pgvector + embedding 生成管线 + 向量查询（`generate_embedding` 接口已就绪）
@@ -446,7 +460,8 @@ npx playwright test --headed         # 可视化浏览器
 - **用户名格式校验**：`RegisterRequest` 无校验（3-50 字符 + 字母数字下划线），待补 validator
 - **唯一冲突检查**：`PUT /me` 修改 username/email 时无唯一检查，冲突时 500 应改为 409
 - **refresh Token 轮转**：当前无 Token 轮转/黑名单机制，旧 refresh_token 在有效期内仍可使用
-- **其余 7 个模块测试**：documents/tags/ai/graph/collaboration/search/settings（参照 `tests/auth/` 模式）
+- **其余模块后端测试**：tags/ai/graph/collaboration/search/settings（参照 `tests/auth/` 模式）
+- **其余模块前端测试**：AI对话/图谱/标签/收藏等（参照 `tests/documents/` 模式）
 
 ## 开发约定
 
@@ -455,4 +470,4 @@ npx playwright test --headed         # 可视化浏览器
 
 ---
 
-> 此文件随开发进度同步更新，最后更新：2026-06-11 文档模块测试轮（89 用例：CRUD + 导入 + 解析器 + 标签筛选，81 passed + 8 skipped）
+> 此文件随开发进度同步更新，最后更新：2026-06-11 前端文档模块测试轮（30 用例：知识库 13 + 编辑器 10 + 导入 7，29 passed + 1 skipped）

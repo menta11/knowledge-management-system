@@ -11,6 +11,7 @@ interface FileStatus {
   name: string;
   status: 'pending' | 'processing' | 'done' | 'failed';
   error?: string;
+  tagMessage?: string;
 }
 
 interface ImportDocumentsModalProps {
@@ -50,7 +51,11 @@ export default function ImportDocumentsModal({ open, onClose }: ImportDocumentsM
         const result = await documentsApi.import(file);
         statuses[i].status = 'done';
         successCount++;
-        if (result.tag_status === 'generated') taggedCount++;
+        if (result.tag_status === 'generated') {
+          taggedCount++;
+        } else if (result.message) {
+          statuses[i].tagMessage = result.message;
+        }
       } catch (err: unknown) {
         statuses[i].status = 'failed';
         const detail =
@@ -68,7 +73,14 @@ export default function ImportDocumentsModal({ open, onClose }: ImportDocumentsM
 
     const parts: string[] = [`成功导入 ${successCount} 篇`];
     if (taggedCount > 0) parts.push(`${taggedCount} 篇已自动打标签`);
-    if (taggedCount < successCount) parts.push(`${successCount - taggedCount} 篇未自动打标签`);
+    if (taggedCount < successCount) {
+      const skipMsgs = [...new Set(statuses.filter(s => s.tagMessage).map(s => s.tagMessage))];
+      if (skipMsgs.length === 1) {
+        parts.push(skipMsgs[0]);
+      } else {
+        parts.push(`${successCount - taggedCount} 篇未自动打标签`);
+      }
+    }
     if (failCount > 0) parts.push(`${failCount} 篇失败`);
     messageApi.success(parts.join('；'), 5);
 
@@ -146,7 +158,14 @@ export default function ImportDocumentsModal({ open, onClose }: ImportDocumentsM
               <span>
                 {fs.status === 'processing' ? '⏳' : fs.status === 'done' ? '✅' : fs.status === 'failed' ? '❌' : '○'}
               </span>
-              <span style={{ flex: 1 }}>{fs.name}</span>
+              <span style={{ flex: 1 }}>
+                {fs.name}
+                {fs.tagMessage && (
+                  <span style={{ fontSize: 11, color: '#6b7280', marginLeft: 8 }}>
+                    {fs.tagMessage}
+                  </span>
+                )}
+              </span>
               {fs.error && <span style={{ fontSize: 12 }}>{fs.error}</span>}
             </div>
           ))}
