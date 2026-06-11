@@ -52,7 +52,10 @@ export default function ProviderCard({ provider, onUpdated, onDeleted }: Provide
     try {
       const result = await settingsApi.testConnection(provider.id);
       if (result.success) {
-        messageApi.success(`连接成功！延迟 ${result.latency_ms}ms，${result.models_count || 0} 个模型可用`);
+        const modelsText = result.models_count != null
+          ? `${result.models_count} 个模型可用`
+          : '模型列表获取失败（不影响对话）';
+        messageApi.success(`连接成功！延迟 ${result.latency_ms}ms，${modelsText}`);
       } else {
         messageApi.error(`连接失败：${result.message}`);
       }

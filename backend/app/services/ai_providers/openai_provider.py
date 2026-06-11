@@ -83,27 +83,37 @@ class OpenAICompatibleProvider(BaseAIProvider):
     async def test_connection(self) -> tuple[bool, str, float, int]:
         start = time.monotonic()
         try:
-            models = await self.fetch_models()
+            # 发送最小 chat 请求验证连通性（不依赖 /models 接口，部分代理不支持）
+            await self.client.chat.completions.create(
+                model=self.default_model,
+                max_tokens=1,
+                messages=[{"role": "user", "content": "Hi"}],
+            )
             latency_ms = (time.monotonic() - start) * 1000
-            return True, "连接成功", latency_ms, len(models)
+
+            # 尝试获取模型列表（失败不影响连接判定，只影响 models_count）
+            try:
+                models = await self.fetch_models()
+                models_count: int | None = len(models)
+            except Exception:
+                models_count = None
+
+            return True, "连接成功", latency_ms, models_count
         except Exception as e:
             latency_ms = (time.monotonic() - start) * 1000
             return False, str(e), latency_ms, 0
 
     async def fetch_models(self) -> list[dict]:
-        try:
-            response = await self.client.models.list()
-            models = []
-            for m in response.data:
-                model_type = _classify_model(m.id)
-                models.append({
-                    "model_id": m.id,
-                    "display_name": m.id,
-                    "model_type": model_type,
-                })
-            return models
-        except Exception:
-            return []
+        response = await self.client.models.list()
+        models = []
+        for m in response.data:
+            model_type = _classify_model(m.id)
+            models.append({
+                "model_id": m.id,
+                "display_name": m.id,
+                "model_type": model_type,
+            })
+        return models
 
     async def generate_embedding(self, text: str) -> list[float]:
         embedding_model = self.extra_config.get(
