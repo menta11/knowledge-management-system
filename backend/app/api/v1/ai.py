@@ -88,7 +88,10 @@ async def send_message(
     if not conv:
         raise HTTPException(status_code=404, detail="Conversation not found")
     try:
-        return await ai_service.send_message(db, conv_id, data.content)
+        return await ai_service.send_message(
+            db, conv_id, data.content,
+            document_id=data.document_id,
+        )
     except Exception as e:
         _handle_ai_error(e)
 

@@ -76,13 +76,17 @@ async def get_messages(db: AsyncSession, conv_id: uuid.UUID) -> list[AIMessage]:
 # ---------------------------------------------------------------------------
 
 
-async def send_message(db: AsyncSession, conv_id: uuid.UUID, content: str) -> AIMessage:
+async def send_message(
+    db: AsyncSession, conv_id: uuid.UUID, content: str,
+    document_id: uuid.UUID | None = None,
+) -> AIMessage:
     """发送消息并获取 AI 回复。
 
     1. 保存用户消息
     2. 加载最近 20 条消息作为上下文
-    3. 通过 Provider 适配器调用 LLM
-    4. 保存 AI 回复并返回
+    3. 可选：注入引用的文档内容到 system prompt
+    4. 通过 Provider 适配器调用 LLM
+    5. 保存 AI 回复并返回
     """
     # 加载对话
     result = await db.execute(select(AIConversation).where(AIConversation.id == conv_id))
@@ -107,7 +111,19 @@ async def send_message(db: AsyncSession, conv_id: uuid.UUID, content: str) -> AI
         .limit(200)
     )
     history = list(reversed(history_result.scalars().all()))
-    messages = [{"role": m.role, "content": m.content} for m in history]
+
+    # 构建消息列表：system prompt（可含引用文档）+ 历史消息
+    messages: list[dict] = []
+    system_parts: list[str] = ["你是一个知识管理助手。"]
+    if document_id:
+        doc = await _get_document(db, document_id)
+        doc_text = (doc.content or "")[:MAX_CONTEXT_CHARS]
+        system_parts.append(
+            f"以下是用户引用的文档「{doc.title}」的内容，请基于这些内容回答用户的问题。"
+            f"如果文档中没有相关信息，请如实说明。\n\n---\n{doc_text}\n---"
+        )
+    messages.append({"role": "system", "content": "\n\n".join(system_parts)})
+    messages.extend({"role": m.role, "content": m.content} for m in history)
 
     # 解析 provider
     from app.services.ai_providers import get_provider_for_conversation

@@ -24,6 +24,7 @@ class ConversationResponse(BaseModel):
 class MessageCreate(BaseModel):
     content: str
     role: str = "user"
+    document_id: uuid.UUID | None = None
 
 
 class MessageResponse(BaseModel):
