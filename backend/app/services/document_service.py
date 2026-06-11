@@ -2,6 +2,7 @@ import uuid
 
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import joinedload
 
 from app.models.document import Document, DocumentTag, DocumentVersion
 from app.models.tag import Tag
@@ -35,8 +36,9 @@ async def list_documents(
     col = getattr(Document, sort_by, Document.created_at)
     query = query.order_by(col.desc() if order == "desc" else col.asc())
     query = query.offset((page - 1) * page_size).limit(page_size)
+    query = query.options(joinedload(Document.tags))
     result = await db.execute(query)
-    return result.scalars().all(), total
+    return result.unique().scalars().all(), total
 
 
 async def create_document(db: AsyncSession, owner_id: uuid.UUID, data: dict) -> Document:
@@ -44,12 +46,20 @@ async def create_document(db: AsyncSession, owner_id: uuid.UUID, data: dict) -> 
     db.add(doc)
     await db.commit()
     await db.refresh(doc)
-    return doc
+    # 重新查询以加载 tags（新文档通常无标签，但 from_attributes 需要此字段）
+    result = await db.execute(
+        select(Document).options(joinedload(Document.tags)).where(Document.id == doc.id)
+    )
+    return result.unique().scalar_one()
 
 
 async def get_document(db: AsyncSession, doc_id: uuid.UUID) -> Document | None:
-    result = await db.execute(select(Document).where(Document.id == doc_id))
-    return result.scalar_one_or_none()
+    result = await db.execute(
+        select(Document)
+        .options(joinedload(Document.tags))
+        .where(Document.id == doc_id)
+    )
+    return result.unique().scalar_one_or_none()
 
 
 async def update_document(db: AsyncSession, doc: Document, data: dict) -> Document:
@@ -68,10 +78,25 @@ async def update_document(db: AsyncSession, doc: Document, data: dict) -> Docume
     db.add(version)
     await db.commit()
     await db.refresh(doc)
-    return doc
+    # 重新查询以加载 tags
+    result = await db.execute(
+        select(Document).options(joinedload(Document.tags)).where(Document.id == doc.id)
+    )
+    return result.unique().scalar_one()
 
 
 async def soft_delete_document(db: AsyncSession, doc: Document) -> None:
+    # 清理文档-标签关联并递减 usage_count
+    link_result = await db.execute(
+        select(DocumentTag).where(DocumentTag.document_id == doc.id)
+    )
+    links = link_result.scalars().all()
+    for link in links:
+        tag = await db.get(Tag, link.tag_id)
+        if tag and tag.usage_count > 0:
+            tag.usage_count -= 1
+        await db.delete(link)
+
     await db.delete(doc)
     await db.commit()
 

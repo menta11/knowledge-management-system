@@ -1,5 +1,7 @@
 // 文档相关类型
 
+import type { Tag } from './tag';
+
 export interface Document {
   id: string;
   owner_id: string;
@@ -12,6 +14,7 @@ export interface Document {
   version: number;
   created_at: string | null;
   updated_at: string | null;
+  tags: Tag[];
 }
 
 export interface DocumentCreate {

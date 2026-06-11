@@ -3,6 +3,8 @@ from datetime import datetime
 
 from pydantic import BaseModel
 
+from app.schemas.tag import TagResponse
+
 
 class DocumentCreate(BaseModel):
     title: str
@@ -19,6 +21,10 @@ class DocumentUpdate(BaseModel):
     is_public: bool | None = None
 
 
+class TagAssignRequest(BaseModel):
+    tag_id: uuid.UUID
+
+
 class DocumentResponse(BaseModel):
     id: uuid.UUID
     owner_id: uuid.UUID
@@ -31,6 +37,7 @@ class DocumentResponse(BaseModel):
     version: int
     created_at: datetime | None = None
     updated_at: datetime | None = None
+    tags: list[TagResponse] = []
 
     model_config = {"from_attributes": True}
 

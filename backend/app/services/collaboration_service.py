@@ -2,6 +2,7 @@ import uuid
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import joinedload
 
 from app.models.collaboration import Comment, DocumentShare
 from app.models.document import Document
@@ -50,8 +51,9 @@ async def get_shared_with_me(
     count_q = select(func.count()).select_from(query.subquery())
     total = (await db.execute(count_q)).scalar() or 0
     query = query.offset((page - 1) * page_size).limit(page_size)
+    query = query.options(joinedload(Document.tags))
     result = await db.execute(query)
-    return result.scalars().all(), total
+    return result.unique().scalars().all(), total
 
 
 def _build_comment_tree(comments: list[Comment]) -> list[dict]:

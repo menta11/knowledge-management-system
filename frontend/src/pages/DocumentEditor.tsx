@@ -35,6 +35,7 @@ export default function DocumentEditor() {
     documentsApi.get(id)
       .then((doc) => {
         setDocument(doc);
+        setDocTags(doc.tags ?? []);
         setLastSaved(doc.updated_at ? new Date(doc.updated_at) : null);
       })
       .catch(() => {
@@ -85,15 +86,29 @@ export default function DocumentEditor() {
 
   // 添加标签
   const handleAddTag = useCallback((tag: Tag) => {
-    setDocTags((prev) => [...prev, tag]);
-    setShowTagSelector(false);
-    messageApi.success(`已添加标签「${tag.name}」`);
-  }, [messageApi]);
+    if (!id) return;
+    documentsApi.addTag(id, tag.id)
+      .then((updatedDoc) => {
+        setDocTags(updatedDoc.tags ?? []);
+        setShowTagSelector(false);
+        messageApi.success(`已添加标签「${tag.name}」`);
+      })
+      .catch(() => {
+        messageApi.error('添加标签失败');
+      });
+  }, [id, messageApi]);
 
   // 移除标签
   const handleRemoveTag = useCallback((tagId: string) => {
-    setDocTags((prev) => prev.filter((t) => t.id !== tagId));
-  }, []);
+    if (!id) return;
+    documentsApi.removeTag(id, tagId)
+      .then((updatedDoc) => {
+        setDocTags(updatedDoc.tags ?? []);
+      })
+      .catch(() => {
+        messageApi.error('移除标签失败');
+      });
+  }, [id, messageApi]);
 
   // 删除文档
   const handleDelete = useCallback(() => {

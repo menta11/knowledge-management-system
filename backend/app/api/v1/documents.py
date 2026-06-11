@@ -14,9 +14,10 @@ from app.schemas.document import (
     DocumentListResponse,
     DocumentResponse,
     DocumentUpdate,
+    TagAssignRequest,
     VersionResponse,
 )
-from app.services import document_service
+from app.services import document_service, tag_service
 from app.services.import_service import import_document, FileTooLargeError
 from app.services.parsers import (
     EmptyContentError,
@@ -109,6 +110,43 @@ async def get_tree(
         else:
             roots.append(n)
     return roots
+
+
+@router.post("/{doc_id}/tags", response_model=DocumentResponse)
+async def add_tag_to_doc(
+    doc_id: uuid.UUID,
+    data: TagAssignRequest,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    doc = await document_service.get_document(db, doc_id)
+    if not doc or doc.owner_id != current_user.id:
+        raise HTTPException(status_code=404, detail="文档不存在")
+    await tag_service.add_tag_to_document(db, doc_id, data.tag_id)
+    # expire session cache — add_tag_to_document 内部 commit 了，缓存中的 doc 已过期
+    db.expire_all()
+    doc = await document_service.get_document(db, doc_id)
+    return doc
+
+
+@router.delete("/{doc_id}/tags/{tag_id}", response_model=DocumentResponse)
+async def remove_tag_from_doc(
+    doc_id: uuid.UUID,
+    tag_id: uuid.UUID,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    doc = await document_service.get_document(db, doc_id)
+    if not doc or doc.owner_id != current_user.id:
+        raise HTTPException(status_code=404, detail="文档不存在")
+    try:
+        await tag_service.remove_tag_from_document(db, doc_id, tag_id)
+    except ValueError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    # expire session cache — remove_tag_from_document 内部 commit 了，缓存中的 doc 已过期
+    db.expire_all()
+    doc = await document_service.get_document(db, doc_id)
+    return doc
 
 
 @router.get("/{doc_id}", response_model=DocumentResponse)
