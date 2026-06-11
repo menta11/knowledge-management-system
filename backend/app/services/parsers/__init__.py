@@ -79,3 +79,7 @@ def parse(filename: str, raw: bytes) -> ParsedDocument:
     if not parser:
         raise UnsupportedFormatError(ext)
     return parser(filename, raw)
+
+
+# 确保所有解析器模块被导入以触发 @_register
+from app.services.parsers import text, docx, pdf, office, html  # noqa: E402,F401
