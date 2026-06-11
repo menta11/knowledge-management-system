@@ -3,7 +3,7 @@ import uuid
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.document import Document, DocumentTag, Favorite
+from app.models.document import Document, DocumentTag, DocumentVersion, Favorite
 from app.models.tag import Tag
 
 
