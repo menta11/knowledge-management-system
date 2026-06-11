@@ -29,6 +29,7 @@ class DocumentResponse(BaseModel):
     parent_id: uuid.UUID | None = None
     is_public: bool
     version: int
+    is_favorited: bool = False
     created_at: datetime | None = None
     updated_at: datetime | None = None
 
