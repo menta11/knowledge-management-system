@@ -16,7 +16,7 @@ export default function Recent() {
   const fetchRecent = useCallback(async () => {
     setLoading(true);
     try {
-      const data = await searchApi.recent({ page: 1, page_size: 30 });
+      const data = await searchApi.recent({ limit: 30 });
       setDocuments(data);
     } catch {
       messageApi.error('加载最近访问失败');

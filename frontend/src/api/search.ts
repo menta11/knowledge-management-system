@@ -14,7 +14,7 @@ export const searchApi = {
     return apiClient.get('/search/suggestions', { params: { q: query } }).then((res) => res.data);
   },
 
-  recent(params?: { page?: number; page_size?: number }): Promise<Document[]> {
+  recent(params?: { limit?: number }): Promise<Document[]> {
     return apiClient.get('/search/recent', { params }).then((res) => res.data);
   },
 };
