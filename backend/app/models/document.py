@@ -59,3 +59,11 @@ class Favorite(Base):
     user_id = mapped_column(UUID(as_uuid=True), ForeignKey("users.id"), primary_key=True)
     document_id = mapped_column(UUID(as_uuid=True), ForeignKey("documents.id"), primary_key=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+
+class DocumentView(Base):
+    __tablename__ = "document_views"
+
+    user_id = mapped_column(UUID(as_uuid=True), ForeignKey("users.id"), primary_key=True)
+    document_id = mapped_column(UUID(as_uuid=True), ForeignKey("documents.id"), primary_key=True)
+    viewed_at = Column(DateTime(timezone=True), server_default=func.now())
