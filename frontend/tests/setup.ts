@@ -10,6 +10,11 @@ global.ResizeObserver = class ResizeObserver {
   disconnect() {}
 };
 
+// jsdom 中 scrollIntoView 可能不可用
+if (!Element.prototype.scrollIntoView) {
+  Element.prototype.scrollIntoView = () => {};
+}
+
 // Ant Design 依赖 window.matchMedia（jsdom 不提供）
 Object.defineProperty(window, 'matchMedia', {
   writable: true,

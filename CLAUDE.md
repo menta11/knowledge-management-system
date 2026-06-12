@@ -347,10 +347,11 @@ AI 操作端点统一异常映射：`ProviderNotConfiguredError` → 503 / `Valu
 **前端单元测试：**
 - ✅ 测试基础设施（Vitest + RTL + MSW + jsdom，`frontend/tests/`）
 - ✅ 登录注册测试完成（15 用例全部 passed，`tests/auth/`）
-- ✅ 文档模块测试完成（29 用例：28 passed + 1 skipped，`tests/documents/`）
+- ✅ 文档模块测试完成（30 用例：29 passed + 1 skipped，`tests/documents/`）
 - ✅ 标签页面测试完成（13 用例：12 passed + 1 skip，`tests/tags/`）
+- ✅ AI 对话页面测试完成（14 用例，`tests/ai/`，2026-06-12）
 - ✅ 收藏与最近页面测试完成（6 用例全部 passed，`tests/favorites/`，2026-06-12）
-- ⚠️ 其余模块测试待编写（AI对话/图谱/设置等）
+- ⚠️ 其余模块测试待编写（图谱/设置等）
 
 **E2E 测试（Playwright）：**
 - ✅ 测试基础设施（Playwright + Chromium + POM 模式 + pg 直连 kms_test 清理，`frontend/e2e/`）
@@ -396,6 +397,9 @@ frontend/tests/
 └── tags/                 # 标签页面（已完成）
     ├── 03-标签页面.md     # 测试文档 v2.0（13 用例覆盖）
     └── Tags.test.tsx     # 列表 + CRUD Modal + 文档列表（13 用例）
+└── ai/                    # AI 对话页面（已完成，2026-06-12）
+    ├── 04-AI对话.md       # 测试文档 v2.0（14 用例，含差异对比）
+    └── AIChat.test.tsx   # 对话列表 + 消息 + 发送 + 模型 + 文档引用（14 用例）
 └── favorites/            # 收藏与最近（已完成，2026-06-12）
     ├── 05-收藏与最近.md   # 测试文档 v2.0（6 用例）
     ├── Favorites.test.tsx # 收藏页面（4 用例）
@@ -420,6 +424,7 @@ npm run test:watch                   # 监听模式
 npx vitest tests/auth/ -v            # 单个模块
 npx vitest tests/documents/ -v      # 单个模块
 npx vitest tests/tags/ -v            # 单个模块
+npx vitest tests/ai/ -v              # 单个模块
 
 # E2E 测试（需要前后端运行中，后端指向 kms_test）
 cd frontend
@@ -530,4 +535,4 @@ npx playwright test --headed         # 可视化浏览器
 
 ---
 
-> 此文件随开发进度同步更新，最后更新：2026-06-12 收藏模块修复轮（后端 157 passed + 前端 62 passed）
+> 此文件随开发进度同步更新，最后更新：2026-06-12 收藏模块修复 + AI 测试轮（后端 157 passed + 前端 ~76 passed）
