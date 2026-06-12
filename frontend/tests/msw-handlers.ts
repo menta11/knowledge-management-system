@@ -149,8 +149,63 @@ export const handlers = [
   // ─── 标签 ──────────────────────────────────────
 
   http.get(`${BASE}/tags`, () =>
-    HttpResponse.json(defaultTags)
+    HttpResponse.json([...defaultTags])
   ),
+
+  http.post(`${BASE}/tags`, async ({ request }) => {
+    const body = await request.json() as { name: string; color?: string; description?: string };
+    // 模拟重复检查
+    if (defaultTags.some(t => t.name === body.name)) {
+      return HttpResponse.json({ detail: 'Tag with this name already exists' }, { status: 400 });
+    }
+    const newTag = mockTag({
+      id: `tag-${defaultTags.length + 1}`,
+      name: body.name,
+      color: body.color || null,
+      description: body.description || null,
+      usage_count: 0,
+      created_at: new Date().toISOString(),
+    });
+    defaultTags.push(newTag);
+    return HttpResponse.json(newTag, { status: 201 });
+  }),
+
+  http.put(`${BASE}/tags/:id`, async ({ params, request }) => {
+    const { id } = params;
+    const body = await request.json() as { name?: string; color?: string; description?: string };
+    // 模拟名称冲突检查
+    if (body.name && defaultTags.some(t => t.name === body.name && t.id !== id)) {
+      return HttpResponse.json({ detail: 'Tag with this name already exists' }, { status: 409 });
+    }
+    const idx = defaultTags.findIndex(t => t.id === id);
+    if (idx === -1) return HttpResponse.json({ detail: 'Tag not found' }, { status: 404 });
+    defaultTags[idx] = { ...defaultTags[idx], ...body };
+    return HttpResponse.json(defaultTags[idx]);
+  }),
+
+  http.delete(`${BASE}/tags/:id`, ({ params }) => {
+    const { id } = params;
+    const idx = defaultTags.findIndex(t => t.id === id);
+    if (idx === -1) return HttpResponse.json({ detail: 'Tag not found' }, { status: 404 });
+    defaultTags.splice(idx, 1);
+    return new HttpResponse(null, { status: 204 });
+  }),
+
+  http.get(`${BASE}/tags/:id/documents`, ({ params }) => {
+    const { id } = params;
+    const tag = defaultTags.find(t => t.id === id);
+    if (!tag) return HttpResponse.json({ detail: 'Tag not found' }, { status: 404 });
+    // 返回模拟的文档列表（基于 tag-1 返回 AI 标签的文档）
+    if (id === 'tag-1') {
+      return HttpResponse.json(mockDocumentListResponse({
+        total: 1,
+        items: [defaultDocs[0]], // 机器学习入门 (has AI tag)
+        page: 1,
+        page_size: 20,
+      }));
+    }
+    return HttpResponse.json(mockDocumentListResponse({ total: 0, items: [] }));
+  }),
 
   // ─── AI ────────────────────────────────────────
 

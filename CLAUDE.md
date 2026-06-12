@@ -335,7 +335,8 @@ AI 操作端点统一异常映射：`ProviderNotConfiguredError` → 503 / `Valu
 - ✅ 测试基础设施（Vitest + RTL + MSW + jsdom，`frontend/tests/`）
 - ✅ 登录注册测试完成（15 用例全部 passed，`tests/auth/`）
 - ✅ 文档模块测试完成（29 用例：28 passed + 1 skipped，`tests/documents/`）
-- ⚠️ 其余模块测试待编写（AI对话/图谱/标签/收藏等）
+- ✅ 标签页面测试完成（13 用例：12 passed + 1 skip，`tests/tags/`）
+- ⚠️ 其余模块测试待编写（AI对话/图谱/收藏/设置等）
 
 **E2E 测试（Playwright）：**
 - ✅ 测试基础设施（Playwright + Chromium + POM 模式 + pg 直连 kms_test 清理，`frontend/e2e/`）
@@ -378,6 +379,9 @@ frontend/tests/
     ├── KnowledgeBase.test.tsx  # 知识库页面（13 用例）
     ├── DocumentEditor.test.tsx # 文档编辑器（10 用例）
     └── ImportDocumentsModal.test.tsx # 导入 Modal（7 用例）
+└── tags/                 # 标签页面（已完成）
+    ├── 03-标签页面.md     # 测试文档 v2.0（13 用例覆盖）
+    └── Tags.test.tsx     # 列表 + CRUD Modal + 文档列表（13 用例）
 ```
 
 **运行测试：**
@@ -397,6 +401,7 @@ npm run test                         # 全部（vitest run）
 npm run test:watch                   # 监听模式
 npx vitest tests/auth/ -v            # 单个模块
 npx vitest tests/documents/ -v      # 单个模块
+npx vitest tests/tags/ -v            # 单个模块
 
 # E2E 测试（需要前后端运行中，后端指向 kms_test）
 cd frontend
@@ -463,6 +468,13 @@ npx playwright test --headed         # 可视化浏览器
 - 3 个 SKIP 用例：TagCreate 无 min_length/max_length 校验 + update_tag 无名称冲突检查
 - 全部已有测试无回归：认证 27 + 文档 89 + 标签 22 = 138（+18 skip）
 
+**2026-06-12 前端标签页面测试轮：**
+- 前端标签页面测试重写：13 用例（12 passed + 1 skip），基于原始规格 `07-标签页面.md` v1.0 与实际代码对齐差异
+- 测试基础设施增强：`msw-handlers.ts` 补全标签 CRUD handler（POST/PUT/DELETE/GET-by-id）
+- 测试文档 v2.0：`frontend/tests/tags/03-标签页面.md`，含差异对比表（8 项规格 vs 代码差异）
+- 1 个 SKIP 用例：删除确认弹窗（Modal.confirm 静态方法 jsdom 不可测 → 移交 E2E）
+- 所有已有测试无回归：前端 56 passed + 2 skip（认证 15 + 文档 29 + 标签 12）
+
 ## 待实现功能
 
 - **语义搜索**：需要安装 pgvector + embedding 生成管线 + 向量查询（`generate_embedding` 接口已就绪）
@@ -474,7 +486,7 @@ npx playwright test --headed         # 可视化浏览器
 - **唯一冲突检查**：`PUT /me` 修改 username/email 时无唯一检查，冲突时 500 应改为 409
 - **refresh Token 轮转**：当前无 Token 轮转/黑名单机制，旧 refresh_token 在有效期内仍可使用
 - **其余模块后端测试**：ai/graph/collaboration/search/settings（参照 `tests/auth/` / `tests/tags/` 模式）
-- **其余模块前端测试**：AI对话/图谱/标签/收藏等（参照 `tests/documents/` 模式）
+- **其余模块前端测试**：AI对话/图谱/收藏等（参照 `tests/documents/` / `tests/tags/` 模式）
 
 ## 开发约定
 
@@ -483,4 +495,4 @@ npx playwright test --headed         # 可视化浏览器
 
 ---
 
-> 此文件随开发进度同步更新，最后更新：2026-06-12 标签模块后端测试轮（25 用例：22 passed + 3 skip）
+> 此文件随开发进度同步更新，最后更新：2026-06-12 前端标签页面测试轮（13 用例：12 passed + 1 skip）
