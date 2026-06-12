@@ -225,6 +225,7 @@ export default function KnowledgeBase() {
                   key={doc.id}
                   document={doc}
                   viewMode="grid"
+                  favorited={doc.is_favorited}
                   onClick={(id) => navigate(`/documents/${id}`)}
                   onToggleFavorite={toggleFavorite}
                 />
@@ -237,6 +238,7 @@ export default function KnowledgeBase() {
                   key={doc.id}
                   document={doc}
                   viewMode="list"
+                  favorited={doc.is_favorited}
                   onClick={(id) => navigate(`/documents/${id}`)}
                   onToggleFavorite={toggleFavorite}
                 />

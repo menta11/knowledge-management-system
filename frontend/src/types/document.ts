@@ -12,6 +12,7 @@ export interface Document {
   parent_id: string | null;
   is_public: boolean;
   version: number;
+  is_favorited: boolean;
   created_at: string | null;
   updated_at: string | null;
   tags: Tag[];

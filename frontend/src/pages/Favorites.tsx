@@ -16,9 +16,9 @@ export default function Favorites() {
   const fetchFavorites = useCallback(async () => {
     setLoading(true);
     try {
-      // 后端暂无专门的收藏列表端点，通过文档列表参数过滤
-      const res = await documentsApi.list({ page: 1, page_size: 50, sort_by: 'updated_at', order: 'desc' });
-      // 这里暂时显示所有文档，后续后端可添加 is_favorited 筛选参数
+      const res = await documentsApi.list({
+        page: 1, page_size: 50, sort_by: 'updated_at', order: 'desc', favorited: true,
+      });
       setDocuments(res.items);
     } catch {
       messageApi.error('加载收藏失败');
@@ -70,7 +70,7 @@ export default function Favorites() {
                 key={doc.id}
                 document={doc}
                 viewMode="list"
-                favorited
+                favorited={doc.is_favorited}
                 onClick={(id) => navigate(`/documents/${id}`)}
                 onToggleFavorite={handleToggleFavorite}
               />
