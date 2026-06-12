@@ -5,8 +5,8 @@ const BASE = '/api/v1';
 
 // 默认测试数据
 const defaultDocs = [
-  mockDocument({ id: 'doc-1', title: '机器学习入门', summary: 'ML 基础', tags: [mockTag({ id: 'tag-1', name: 'AI', color: 'blue' })], updated_at: '2026-06-10T12:00:00Z' }),
-  mockDocument({ id: 'doc-2', title: '深度学习笔记', summary: 'DL 进阶', updated_at: '2026-06-10T11:00:00Z' }),
+  mockDocument({ id: 'doc-1', title: '机器学习入门', summary: 'ML 基础', is_favorited: true, tags: [mockTag({ id: 'tag-1', name: 'AI', color: 'blue' })], updated_at: '2026-06-10T12:00:00Z' }),
+  mockDocument({ id: 'doc-2', title: '深度学习笔记', summary: 'DL 进阶', is_favorited: true, updated_at: '2026-06-10T11:00:00Z' }),
   mockDocument({ id: 'doc-3', title: 'Python 数据处理', summary: 'Pandas 用法', tags: [mockTag({ id: 'tag-2', name: 'Python', color: 'green' })], updated_at: '2026-06-10T10:00:00Z' }),
 ];
 
@@ -51,15 +51,16 @@ export const handlers = [
     const url = new URL(request.url);
     const search = url.searchParams.get('search');
     const tag = url.searchParams.get('tag');
+    const favorited = url.searchParams.get('favorited');
     const page = Number(url.searchParams.get('page')) || 1;
 
     let filtered = [...defaultDocs];
     if (search) {
       filtered = filtered.filter(d => d.title.includes(search) || (d.content || '').includes(search));
     }
-    // tag 筛选：简化处理，AI 标签匹配 doc-1, Python 标签匹配 doc-3
     if (tag === 'AI') filtered = filtered.filter(d => d.id === 'doc-1');
     if (tag === 'Python') filtered = filtered.filter(d => d.id === 'doc-3');
+    if (favorited === 'true') filtered = filtered.filter(d => d.is_favorited);
 
     return HttpResponse.json(mockDocumentListResponse({
       total: filtered.length,
@@ -206,6 +207,15 @@ export const handlers = [
     }
     return HttpResponse.json(mockDocumentListResponse({ total: 0, items: [] }));
   }),
+
+  // ─── 搜索 ──────────────────────────────────────
+
+  http.get(`${BASE}/search/recent`, () =>
+    HttpResponse.json([
+      defaultDocs[2],
+      defaultDocs[1],
+    ])
+  ),
 
   // ─── AI ────────────────────────────────────────
 
