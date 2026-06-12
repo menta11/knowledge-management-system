@@ -264,11 +264,7 @@ export default function KnowledgeBase() {
         </div>
 
         {/* 右侧 AI 面板 */}
-        <AIPanel
-          onQuickPrompt={(text) => {
-            messageApi.info(`AI 提示：${text}（请在 AI 对话页面中使用）`);
-          }}
-        />
+        <AIPanel />
       </div>
 
       {/* 新建文档 Modal */}

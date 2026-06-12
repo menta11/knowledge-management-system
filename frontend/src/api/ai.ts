@@ -24,9 +24,12 @@ export const aiApi = {
     return apiClient.get(`/ai/conversations/${conversationId}/messages`).then((res) => res.data);
   },
 
-  sendMessage(conversationId: string, content: string): Promise<AIMessage> {
+  sendMessage(conversationId: string, content: string, documentId?: string): Promise<AIMessage> {
     return apiClient
-      .post(`/ai/conversations/${conversationId}/messages`, { content })
+      .post(`/ai/conversations/${conversationId}/messages`, {
+        content,
+        document_id: documentId || undefined,
+      })
       .then((res) => res.data);
   },
 
