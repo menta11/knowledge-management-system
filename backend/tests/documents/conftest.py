@@ -49,6 +49,24 @@ async def owned_doc_id(client: AsyncClient, auth_headers: dict) -> str:
 
 
 @pytest.fixture
+async def favorited_doc_id(client: AsyncClient, auth_headers: dict) -> str:
+    """创建文档并收藏，返回文档 id"""
+    resp = await client.post("/api/v1/documents", json={
+        "title": "已收藏文档",
+        "content": "这篇文档已被收藏。",
+        "content_type": "note",
+    }, headers=auth_headers)
+    assert resp.status_code == 201
+    doc_id = resp.json()["id"]
+    fav_resp = await client.post(
+        f"/api/v1/documents/{doc_id}/favorite", headers=auth_headers
+    )
+    assert fav_resp.status_code == 200
+    assert fav_resp.json()["favorited"] is True
+    return doc_id
+
+
+@pytest.fixture
 async def second_user_doc(client: AsyncClient, second_user: dict) -> dict:
     """第二个用户的文档，返回 {doc_id, headers(第二个用户), owner_headers(第二个用户)}"""
     headers = second_user["headers"]
