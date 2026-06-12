@@ -6,7 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_db
 from app.core.dependencies import get_current_user
-from app.models.document import DocumentVersion, Favorite
+from app.models.document import DocumentVersion, DocumentView, Favorite
 from app.models.user import User
 from app.schemas.document import (
     DocumentCreate,
@@ -58,6 +58,7 @@ async def list_docs(
             is_public=d.is_public,
             version=d.version,
             is_favorited=getattr(d, "_is_favorited", False),
+            viewed_at=getattr(d, "viewed_at", None),
             created_at=d.created_at,
             updated_at=d.updated_at,
         )
@@ -179,6 +180,9 @@ async def get_doc(
         raise HTTPException(status_code=404, detail="Document not found")
     # 记录浏览（不影响响应）
     await document_service.record_view(db, current_user.id, doc_id)
+    # 读取浏览时间，写入临时属性
+    view = await db.get(DocumentView, (current_user.id, doc_id))
+    doc.viewed_at = view.viewed_at if view else None
     return doc
 
 

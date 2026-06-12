@@ -67,11 +67,16 @@ async def get_recent(
     limit: int = 20,
 ) -> list[Document]:
     result = await db.execute(
-        select(Document)
+        select(Document, DocumentView.viewed_at)
         .options(joinedload(Document.tags))
         .join(DocumentView, DocumentView.document_id == Document.id)
         .where(DocumentView.user_id == user_id)
         .order_by(DocumentView.viewed_at.desc())
         .limit(limit)
     )
-    return result.unique().scalars().all()
+    rows = result.unique().all()
+    docs = []
+    for doc, viewed_at in rows:
+        doc.viewed_at = viewed_at
+        docs.append(doc)
+    return docs

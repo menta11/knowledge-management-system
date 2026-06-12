@@ -59,6 +59,17 @@ async def list_documents(
         for doc in docs:
             doc._is_favorited = doc.id in favorited_ids
 
+        # 批量查询当前用户对这些文档的浏览时间
+        view_result = await db.execute(
+            select(DocumentView.document_id, DocumentView.viewed_at).where(
+                DocumentView.user_id == owner_id,
+                DocumentView.document_id.in_(doc_ids),
+            )
+        )
+        view_map = {row[0]: row[1] for row in view_result.all()}
+        for doc in docs:
+            doc.viewed_at = view_map.get(doc.id)
+
     return docs, total
 
 
