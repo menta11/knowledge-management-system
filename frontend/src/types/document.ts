@@ -13,6 +13,7 @@ export interface Document {
   is_public: boolean;
   version: number;
   is_favorited: boolean;
+  viewed_at: string | null;
   created_at: string | null;
   updated_at: string | null;
   tags: Tag[];

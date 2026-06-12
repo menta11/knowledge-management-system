@@ -78,9 +78,11 @@ export default function DocCard({
             }}>
               {typeStyle.icon}
             </div>
-            <span onClick={handleFavClick} style={{ cursor: 'pointer', fontSize: 16 }}>
-              {favorited ? <StarFilled style={{ color: '#f59e0b' }} /> : <StarOutlined style={{ color: 'var(--color-text-muted)' }} />}
-            </span>
+            {onToggleFavorite && (
+              <span onClick={handleFavClick} style={{ cursor: 'pointer', fontSize: 16 }}>
+                {favorited ? <StarFilled style={{ color: '#f59e0b' }} /> : <StarOutlined style={{ color: 'var(--color-text-muted)' }} />}
+              </span>
+            )}
           </div>
           <div style={{
             fontWeight: 600, fontSize: 14, color: 'var(--color-text-primary)',
@@ -102,7 +104,7 @@ export default function DocCard({
             ))}
           </div>
           <div style={{ fontSize: 11, color: 'var(--color-text-muted)' }}>
-            {formatTime(document.updated_at)}
+            {formatTime(document.viewed_at)}
           </div>
         </div>
       </Card>
@@ -176,11 +178,13 @@ export default function DocCard({
           </div>
         )}
         <span style={{ fontSize: 12, color: 'var(--color-text-muted)', whiteSpace: 'nowrap' }}>
-          {formatTime(document.updated_at)}
+          {formatTime(document.viewed_at)}
         </span>
-        <span onClick={handleFavClick} style={{ cursor: 'pointer', fontSize: 16 }}>
-          {favorited ? <StarFilled style={{ color: '#f59e0b' }} /> : <StarOutlined style={{ color: 'var(--color-text-muted)' }} />}
-        </span>
+        {onToggleFavorite && (
+          <span onClick={handleFavClick} style={{ cursor: 'pointer', fontSize: 16 }}>
+            {favorited ? <StarFilled style={{ color: '#f59e0b' }} /> : <StarOutlined style={{ color: 'var(--color-text-muted)' }} />}
+          </span>
+        )}
       </div>
     </div>
   );
