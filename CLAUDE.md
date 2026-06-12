@@ -96,10 +96,21 @@ knowledge-management-system/
 ├── backend/tests/             # 测试（按模块子目录组织）
 │   ├── conftest.py            # 全局 fixture（DB、session、client）
 │   ├── factories.py           # 测试数据工厂函数
-│   └── auth/                  # 认证模块测试（已完成）
-│       ├── conftest.py        # 认证专属 fixture（auth_token、second_user 等）
-│       ├── test_auth.py       # 27 个用例（20 可执行 + 7 skip）
-│       └── 01-认证模块.md     # 测试文档
+│   ├── auth/                  # 认证模块测试（已完成）
+│   │   ├── conftest.py        # 认证专属 fixture（auth_token、second_user 等）
+│   │   ├── test_auth.py       # 27 个用例（20 可执行 + 7 skip）
+│   │   └── 01-认证模块.md     # 测试文档
+│   ├── documents/             # 文档模块测试（已完成）
+│   │   ├── conftest.py
+│   │   ├── test_documents.py
+│   │   ├── test_import.py
+│   │   ├── test_parsers.py
+│   │   └── 02-文档模块.md
+│   └── ai/                    # AI 模块测试（已完成，2026-06-12）
+│       ├── conftest.py        # MockAIAdapter + 对话/文档工厂 fixture
+│       ├── test_conversations.py  # 对话管理 + 发送消息（14 用例）
+│       ├── test_actions.py    # AI 操作（10 用例）
+│       └── 04-AI模块.md       # 测试文档 v2.0
 ├── migrations/                # Alembic 数据库迁移
 ├── docs/                      # 设计文档
 ├── docker-compose.yml         # 本地开发环境
@@ -209,7 +220,7 @@ knowledge-management-system/
 
 **标签 `/api/v1/tags`（5个）：** 列表, 创建, 更新, 删除, 标签下文档
 
-**AI `/api/v1/ai`（11个）：** 对话列表, 创建对话, 删除对话, 消息历史, 发送消息(SSE流式), 总结文档, 生成标签, 对比文档, 发现关联, **文档问答**, 可用模型列表
+**AI `/api/v1/ai`（11个）：** 对话列表, 创建对话, 删除对话, 消息历史, 发送消息(支持可选 `document_id`), 总结文档, 生成标签, 对比文档, 发现关联, **文档问答**, 可用模型列表
 
 **图谱 `/api/v1/graph`（6个）：** 全图数据, 节点详情, 创建边, 更新边, 删除边, 统计
 
@@ -316,7 +327,8 @@ AI 操作端点统一异常映射：`ProviderNotConfiguredError` → 503 / `Valu
 - ✅ 设置页面（AI Provider 配置卡片 + 4 步添加向导 + 测试连接）
 - ✅ 标签页面（标签卡片网格 + 创建/编辑/删除 + 标签下文档列表）
 - ✅ 收藏/最近/分享给我的页面（复用 DocCard 组件）
-- ✅ 共享组件（DocCard / TopBar / TagPill / AIPanel）
+- ✅ **文档对话互通**：AIPanel 功能化 — 知识库页右侧 AI 面板可自由对话、快捷提示引用文档、与 AI 对话页对话互通（2026-06-12）
+- ✅ **对话支持文档引用**：`send_message` API 支持可选 `document_id`，对话中可引用具体文档（后端加载文档内容注入 system prompt，2026-06-12）
 - ✅ 文档导入（ImportDocumentsModal + 拖拽多选 + 逐篇进度 + 汇总 toast，2026-06-10）
 - ✅ 知识库页标签筛选芯片（替换 content_type 筛选，2026-06-10）
 - ✅ 创建 Modal 去掉手动类型选择（content_type 改为自动标记，2026-06-10）
@@ -329,7 +341,8 @@ AI 操作端点统一异常映射：`ProviderNotConfiguredError` → 503 / `Valu
 - ✅ 认证模块测试完成（27 用例：20 passed + 7 skipped，`tests/auth/`）
 - ✅ 文档模块测试完成（89 用例：81 passed + 8 skipped，`tests/documents/`）
 - ✅ 标签模块测试完成（25 用例：22 passed + 3 skip，`tests/tags/`）
-- ⚠️ 其余 5 个模块测试待编写（ai/graph/collaboration/search/settings）
+- ✅ AI 模块测试完成（27 用例：24 passed + 3 skipped，`tests/ai/`，2026-06-12）
+- ⚠️ 其余 4 个模块测试待编写（graph/collaboration/search/settings）
 
 **前端单元测试：**
 - ✅ 测试基础设施（Vitest + RTL + MSW + jsdom，`frontend/tests/`）
@@ -460,6 +473,16 @@ npx playwright test --headed         # 可视化浏览器
 - 测试基础设施增强：factories.ts 新增文档/标签工厂 + msw-handlers.ts 全面扩充 + test-utils.tsx 新增 renderWithRouteMatch + setup.ts 新增 ResizeObserver mock
 - 测试文档 v2.0 基于实际代码重写（`frontend/tests/documents/02-知识库与编辑器.md`）
 - **Bug 修复**：`import_service.py` 新增 `ConnectionError` / `RuntimeError` catch（AI 连接失败时文档已入库却报"导入失败"的误判）+ `ImportDocumentsModal.tsx` 透传后端 message 到文件列表和汇总 toast
+
+**2026-06-12 AI 面板功能化轮：**
+- AIPanel 重写：从纯展示空壳改为功能完整的 AI 对话面板（集成 `useAIStore`，自由对话 + 快捷提示 + 文档选择器）
+- `send_message` API 新增可选 `document_id` 参数，后端加载文档内容注入 system prompt
+- AIChat 输入区新增 📎 文档引用按钮，对话中可引用文档
+- AIPanel 和 AIChat 共享 Zustand store，对话互通（AIPanel 新建对话 → AIChat 左侧列表可见）
+- 快捷提示交互流程：点击 → 立即显示"AI 思考中" + 文档选择器 → 选文档 → 调用对应 API → 结果写入对话
+- Bug 修复：`delete_conversation` 先删消息再删对话（修复 FK 约束导致的"删除失败"）
+- Bug 修复：`generate_tags` prompt 优化 —— 限制 2-3 个标签 + 优先复用已有标签 + 全量展示已有标签列表
+- 后端测试 101 passed, 15 skipped；前端测试 44 passed, 1 skipped
 
 **2026-06-12 标签模块测试轮：**
 - 后端标签模块测试重写：25 用例（22 passed + 3 skip），基于原始规格 `03-标签模块.md` v1.0 与实际代码对齐差异
