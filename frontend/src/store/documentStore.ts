@@ -91,12 +91,15 @@ export const useDocumentStore = create<DocumentState>((set, get) => ({
   },
 
   toggleFavorite: async (id) => {
-    await documentsApi.toggleFavorite(id);
-    // 不重新拉取整个列表，仅翻转本地状态
-    set((state) => ({
-      documents: state.documents.map((d) =>
-        d.id === id ? { ...d, is_favorited: !d.is_favorited } : d
-      ),
-    }));
+    try {
+      await documentsApi.toggleFavorite(id);
+      set((state) => ({
+        documents: state.documents.map((d) =>
+          d.id === id ? { ...d, is_favorited: !d.is_favorited } : d
+        ),
+      }));
+    } catch {
+      // API 失败时不更新本地状态，静默处理
+    }
   },
 }));
