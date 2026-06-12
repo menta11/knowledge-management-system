@@ -2,7 +2,7 @@ import { useEffect, useState, useCallback, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { Button, App, Modal, Empty, Spin } from 'antd';
 import {
-  ArrowLeftOutlined, ShareAltOutlined, DeleteOutlined,
+  ArrowLeftOutlined, DeleteOutlined,
   CheckCircleOutlined,
 } from '@ant-design/icons';
 import { documentsApi } from '../api/documents';
@@ -186,9 +186,6 @@ export default function DocumentEditor() {
             <CheckCircleOutlined />
             {saveStatusText}
           </span>
-          <Button size="small" icon={<ShareAltOutlined />} style={{ borderRadius: 8 }}>
-            分享
-          </Button>
           <Button size="small" icon={<DeleteOutlined />} onClick={handleDelete} style={{ borderRadius: 8 }}>
             删除
           </Button>
