@@ -339,7 +339,7 @@ AI 操作端点统一异常映射：`ProviderNotConfiguredError` → 503 / `Valu
 **后端测试：**
 - ✅ 测试基础设施（PostgreSQL + asyncpg + NullPool，`kms_test` 测试库）
 - ✅ 认证模块测试完成（27 用例：20 passed + 7 skipped，`tests/auth/`）
-- ✅ 文档模块测试完成（89 用例：81 passed + 8 skipped，`tests/documents/`）
+- ✅ 文档模块测试完成（93 用例：87 passed + 6 skipped，`tests/documents/`，含收藏模块修复，2026-06-12）
 - ✅ 标签模块测试完成（25 用例：22 passed + 3 skip，`tests/tags/`）
 - ✅ AI 模块测试完成（27 用例：24 passed + 3 skipped，`tests/ai/`，2026-06-12）
 - ⚠️ 其余 4 个模块测试待编写（graph/collaboration/search/settings）
@@ -349,7 +349,8 @@ AI 操作端点统一异常映射：`ProviderNotConfiguredError` → 503 / `Valu
 - ✅ 登录注册测试完成（15 用例全部 passed，`tests/auth/`）
 - ✅ 文档模块测试完成（29 用例：28 passed + 1 skipped，`tests/documents/`）
 - ✅ 标签页面测试完成（13 用例：12 passed + 1 skip，`tests/tags/`）
-- ⚠️ 其余模块测试待编写（AI对话/图谱/收藏/设置等）
+- ✅ 收藏与最近页面测试完成（6 用例全部 passed，`tests/favorites/`，2026-06-12）
+- ⚠️ 其余模块测试待编写（AI对话/图谱/设置等）
 
 **E2E 测试（Playwright）：**
 - ✅ 测试基础设施（Playwright + Chromium + POM 模式 + pg 直连 kms_test 清理，`frontend/e2e/`）
@@ -395,6 +396,10 @@ frontend/tests/
 └── tags/                 # 标签页面（已完成）
     ├── 03-标签页面.md     # 测试文档 v2.0（13 用例覆盖）
     └── Tags.test.tsx     # 列表 + CRUD Modal + 文档列表（13 用例）
+└── favorites/            # 收藏与最近（已完成，2026-06-12）
+    ├── 05-收藏与最近.md   # 测试文档 v2.0（6 用例）
+    ├── Favorites.test.tsx # 收藏页面（4 用例）
+    └── Recent.test.tsx    # 最近页面（2 用例）
 ```
 
 **运行测试：**
@@ -496,7 +501,14 @@ npx playwright test --headed         # 可视化浏览器
 - 测试基础设施增强：`msw-handlers.ts` 补全标签 CRUD handler（POST/PUT/DELETE/GET-by-id）
 - 测试文档 v2.0：`frontend/tests/tags/03-标签页面.md`，含差异对比表（8 项规格 vs 代码差异）
 - 1 个 SKIP 用例：删除确认弹窗（Modal.confirm 静态方法 jsdom 不可测 → 移交 E2E）
-- 所有已有测试无回归：前端 56 passed + 2 skip（认证 15 + 文档 29 + 标签 12）
+- 所有已有测试无回归：前端 62 passed + 2 skip（认证 15 + 文档 29 + 标签 12 + 收藏与最近 6）
+
+**2026-06-12 收藏模块修复轮：**
+- 后端收藏修复：`GET /documents?favorited=true` 筛选 + `DocumentResponse.is_favorited` 字段 + `toggle_favorite` 加存在性/可见性检查（→ 404 / 403）+ 清理 ORM 冗余 relationship
+- 后端最近访问修复：新增 `document_views` 表 + `get_recent` 按实际浏览时间排序 + `GET /documents/{id}` 自动记录浏览
+- DocCard 优化：星标按需渲染（`{onToggleFavorite && (...)}`）+ 时间改为 `viewed_at`
+- 前端收藏/最近接入真实数据：收藏页 `favorited=true` 筛选 + `is_favorited` 字段替代硬编码 + 最近页 `viewed_at` 时间
+- 后端测试 157 passed、16 skipped；前端测试 62 passed、2 skipped
 
 ## 待实现功能
 
@@ -509,7 +521,7 @@ npx playwright test --headed         # 可视化浏览器
 - **唯一冲突检查**：`PUT /me` 修改 username/email 时无唯一检查，冲突时 500 应改为 409
 - **refresh Token 轮转**：当前无 Token 轮转/黑名单机制，旧 refresh_token 在有效期内仍可使用
 - **其余模块后端测试**：ai/graph/collaboration/search/settings（参照 `tests/auth/` / `tests/tags/` 模式）
-- **其余模块前端测试**：AI对话/图谱/收藏等（参照 `tests/documents/` / `tests/tags/` 模式）
+- **其余模块前端测试**：AI对话/图谱等（参照 `tests/documents/` / `tests/tags/` / `tests/favorites/` 模式）
 
 ## 开发约定
 
@@ -518,4 +530,4 @@ npx playwright test --headed         # 可视化浏览器
 
 ---
 
-> 此文件随开发进度同步更新，最后更新：2026-06-12 前端标签页面测试轮（13 用例：12 passed + 1 skip）
+> 此文件随开发进度同步更新，最后更新：2026-06-12 收藏模块修复轮（后端 157 passed + 前端 62 passed）
