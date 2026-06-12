@@ -625,3 +625,60 @@ class TestTree:
         tree = resp.json()
         root_ids = [n["id"] for n in tree]
         assert child_id in root_ids
+
+
+# ══════════════════════════════════════════════════════════════════════
+# 10. 最近访问（GET /api/v1/search/recent）
+# ══════════════════════════════════════════════════════════════════════
+
+
+class TestRecentViews:
+    """浏览记录 + 最近访问排序"""
+
+    async def test_view_recorded_on_get_document(
+        self, client: AsyncClient, auth_headers: dict, owned_doc_id: str
+    ):
+        """访问文档详情后，最近访问列表包含该文档"""
+        # 先访问文档详情
+        resp = await client.get(
+            f"/api/v1/documents/{owned_doc_id}", headers=auth_headers
+        )
+        assert resp.status_code == 200
+
+        # 检查最近访问
+        recent_resp = await client.get(
+            "/api/v1/search/recent", headers=auth_headers,
+            params={"limit": 10},
+        )
+        assert recent_resp.status_code == 200
+        docs = recent_resp.json()
+        assert len(docs) >= 1
+        assert docs[0]["id"] == owned_doc_id
+
+    async def test_recent_ordered_by_view_time(
+        self, client: AsyncClient, auth_headers: dict, owned_doc_id: str
+    ):
+        """最近访问按浏览时间倒序排列"""
+        # 创建第二篇文档
+        resp2 = await client.post("/api/v1/documents", json={
+            "title": "文档B", "content_type": "note",
+        }, headers=auth_headers)
+        doc_b_id = resp2.json()["id"]
+
+        # 先访问 owned_doc_id
+        await client.get(
+            f"/api/v1/documents/{owned_doc_id}", headers=auth_headers
+        )
+        # 再访问 doc_b_id
+        await client.get(
+            f"/api/v1/documents/{doc_b_id}", headers=auth_headers
+        )
+
+        recent_resp = await client.get(
+            "/api/v1/search/recent", headers=auth_headers,
+            params={"limit": 10},
+        )
+        docs = recent_resp.json()
+        # 最后访问的排最前
+        assert docs[0]["id"] == doc_b_id
+        assert docs[1]["id"] == owned_doc_id
