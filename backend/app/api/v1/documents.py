@@ -177,6 +177,8 @@ async def get_doc(
     doc = await document_service.get_document(db, doc_id)
     if not doc:
         raise HTTPException(status_code=404, detail="Document not found")
+    # 记录浏览（不影响响应）
+    await document_service.record_view(db, current_user.id, doc_id)
     return doc
 
 

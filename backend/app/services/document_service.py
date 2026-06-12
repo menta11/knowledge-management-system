@@ -4,7 +4,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload
 
-from app.models.document import Document, DocumentTag, DocumentVersion, Favorite
+from app.models.document import Document, DocumentTag, DocumentVersion, DocumentView, Favorite
 from app.models.tag import Tag
 
 
@@ -129,3 +129,19 @@ async def get_versions(db: AsyncSession, doc_id: uuid.UUID) -> list[DocumentVers
         .order_by(DocumentVersion.version_number.desc())
     )
     return result.scalars().all()
+
+
+async def record_view(db: AsyncSession, user_id: uuid.UUID, doc_id: uuid.UUID) -> None:
+    """记录用户浏览文档的时间（upsert — 重复浏览则更新时间）"""
+    result = await db.execute(
+        select(DocumentView).where(
+            DocumentView.user_id == user_id,
+            DocumentView.document_id == doc_id,
+        )
+    )
+    existing = result.scalar_one_or_none()
+    if existing:
+        existing.viewed_at = func.now()
+    else:
+        db.add(DocumentView(user_id=user_id, document_id=doc_id))
+    await db.commit()
