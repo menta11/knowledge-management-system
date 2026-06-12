@@ -328,7 +328,8 @@ AI 操作端点统一异常映射：`ProviderNotConfiguredError` → 503 / `Valu
 - ✅ 测试基础设施（PostgreSQL + asyncpg + NullPool，`kms_test` 测试库）
 - ✅ 认证模块测试完成（27 用例：20 passed + 7 skipped，`tests/auth/`）
 - ✅ 文档模块测试完成（89 用例：81 passed + 8 skipped，`tests/documents/`）
-- ⚠️ 其余 6 个模块测试待编写（tags/ai/graph/collaboration/search/settings）
+- ✅ 标签模块测试完成（25 用例：22 passed + 3 skip，`tests/tags/`）
+- ⚠️ 其余 5 个模块测试待编写（ai/graph/collaboration/search/settings）
 
 **前端单元测试：**
 - ✅ 测试基础设施（Vitest + RTL + MSW + jsdom，`frontend/tests/`）
@@ -357,6 +358,10 @@ backend/tests/
     ├── test_import.py   # 导入端点 + 标签筛选（10 用例）
     ├── test_parsers.py  # 全格式解析器（36 用例）
     └── 02-文档模块.md   # 测试文档 v2.0
+└── tags/                 # 标签模块（已完成）
+    ├── conftest.py      # 标签专属 fixture（auth_headers, sample_tag, tag_with_docs 等）
+    ├── test_tags.py     # CRUD + usage_count 联动 + 文档列表（25 用例）
+    └── 03-标签模块.md   # 测试文档 v2.0
 
 frontend/tests/
 ├── setup.ts             # 全局 setup（jest-dom + matchMedia + ResizeObserver mock + MSW）
@@ -382,6 +387,7 @@ cd backend
 pip install freezegun                # 安装测试依���
 pytest tests/auth/ -v                # 单个模块
 pytest tests/documents/ -v           # 单个模块
+pytest tests/tags/ -v                # 单个模块
 pytest -v                            # 全部
 pytest -v -rs                        # 含跳过统计
 
@@ -420,7 +426,7 @@ npx playwright test --headed         # 可视化浏览器
 - `change-password` 响应格式统一：`{"message": ...}` → `{"detail": ...}`
 - 测试基础设施重写：SQLite → PostgreSQL + asyncpg + NullPool（解决跨 event loop 冲突）
 - 认证模块测试文档重设计（v2.0）：基于实际代码，混合策略（18 可执行 + 7 skip）
-- 测试目录按模块子目录组织：`tests/auth/`、`tests/documents/` 等
+- 测试目录按模块子目录组织：`tests/auth/`、`tests/documents/`、`tests/tags/` 等
 
 **2026-06-10 前端测试轮：**
 - 前端测试基础设施搭建：Vitest + RTL + MSW + jsdom（`frontend/tests/`）
@@ -450,6 +456,13 @@ npx playwright test --headed         # 可视化浏览器
 - 测试文档 v2.0 基于实际代码重写（`frontend/tests/documents/02-知识库与编辑器.md`）
 - **Bug 修复**：`import_service.py` 新增 `ConnectionError` / `RuntimeError` catch（AI 连接失败时文档已入库却报"导入失败"的误判）+ `ImportDocumentsModal.tsx` 透传后端 message 到文件列表和汇总 toast
 
+**2026-06-12 标签模块测试轮：**
+- 后端标签模块测试重写：25 用例（22 passed + 3 skip），基于原始规格 `03-标签模块.md` v1.0 与实际代码对齐差异
+- 新增测试文件：`tests/tags/conftest.py`（5 个 fixture）+ `tests/tags/test_tags.py`（6 个 Test Class，25 用例）
+- 测试文档 v2.0：`tests/tags/03-标签模块.md`，含差异对比表（10 项规格 vs 代码差异）
+- 3 个 SKIP 用例：TagCreate 无 min_length/max_length 校验 + update_tag 无名称冲突检查
+- 全部已有测试无回归：认证 27 + 文档 89 + 标签 22 = 138（+18 skip）
+
 ## 待实现功能
 
 - **语义搜索**：需要安装 pgvector + embedding 生成管线 + 向量查询（`generate_embedding` 接口已就绪）
@@ -460,7 +473,7 @@ npx playwright test --headed         # 可视化浏览器
 - **用户名格式校验**：`RegisterRequest` 无校验（3-50 字符 + 字母数字下划线），待补 validator
 - **唯一冲突检查**：`PUT /me` 修改 username/email 时无唯一检查，冲突时 500 应改为 409
 - **refresh Token 轮转**：当前无 Token 轮转/黑名单机制，旧 refresh_token 在有效期内仍可使用
-- **其余模块后端测试**：tags/ai/graph/collaboration/search/settings（参照 `tests/auth/` 模式）
+- **其余模块后端测试**：ai/graph/collaboration/search/settings（参照 `tests/auth/` / `tests/tags/` 模式）
 - **其余模块前端测试**：AI对话/图谱/标签/收藏等（参照 `tests/documents/` 模式）
 
 ## 开发约定
@@ -470,4 +483,4 @@ npx playwright test --headed         # 可视化浏览器
 
 ---
 
-> 此文件随开发进度同步更新，最后更新：2026-06-11 前端文档模块测试轮（30 用例：知识库 13 + 编辑器 10 + 导入 7，29 passed + 1 skipped）
+> 此文件随开发进度同步更新，最后更新：2026-06-12 标签模块后端测试轮（25 用例：22 passed + 3 skip）
