@@ -64,13 +64,13 @@ export default function KnowledgeBase() {
     }
   }, [createForm, createDocument, navigate, messageApi]);
 
-  const getLastUpdatedText = () => {
+  const getLastViewedText = () => {
     if (documents.length === 0) return '';
     const latest = documents.reduce((a, b) =>
-      (a.updated_at || '') > (b.updated_at || '') ? a : b
+      (a.viewed_at || '') > (b.viewed_at || '') ? a : b
     );
-    if (!latest.updated_at) return '';
-    const diff = Date.now() - new Date(latest.updated_at).getTime();
+    if (!latest.viewed_at) return '';
+    const diff = Date.now() - new Date(latest.viewed_at).getTime();
     const hours = Math.floor(diff / 3600000);
     if (hours < 1) return '刚刚';
     if (hours < 24) return `${hours} 小时前`;
@@ -122,7 +122,7 @@ export default function KnowledgeBase() {
             <h2 style={{ fontSize: 20, fontWeight: 700, marginBottom: 4 }}>知识库</h2>
             <p style={{ fontSize: 13, color: 'var(--color-text-muted)' }}>
               共 {total} 篇文档
-              {getLastUpdatedText() && ` · 最近更新于 ${getLastUpdatedText()}`}
+              {getLastViewedText() && ` · 最近阅读于 ${getLastViewedText()}`}
             </p>
           </div>
 
