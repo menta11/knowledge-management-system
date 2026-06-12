@@ -96,10 +96,21 @@ knowledge-management-system/
 ├── backend/tests/             # 测试（按模块子目录组织）
 │   ├── conftest.py            # 全局 fixture（DB、session、client）
 │   ├── factories.py           # 测试数据工厂函数
-│   └── auth/                  # 认证模块测试（已完成）
-│       ├── conftest.py        # 认证专属 fixture（auth_token、second_user 等）
-│       ├── test_auth.py       # 27 个用例（20 可执行 + 7 skip）
-│       └── 01-认证模块.md     # 测试文档
+│   ├── auth/                  # 认证模块测试（已完成）
+│   │   ├── conftest.py        # 认证专属 fixture（auth_token、second_user 等）
+│   │   ├── test_auth.py       # 27 个用例（20 可执行 + 7 skip）
+│   │   └── 01-认证模块.md     # 测试文档
+│   ├── documents/             # 文档模块测试（已完成）
+│   │   ├── conftest.py
+│   │   ├── test_documents.py
+│   │   ├── test_import.py
+│   │   ├── test_parsers.py
+│   │   └── 02-文档模块.md
+│   └── ai/                    # AI 模块测试（已完成，2026-06-12）
+│       ├── conftest.py        # MockAIAdapter + 对话/文档工厂 fixture
+│       ├── test_conversations.py  # 对话管理 + 发送消息（14 用例）
+│       ├── test_actions.py    # AI 操作（10 用例）
+│       └── 04-AI模块.md       # 测试文档 v2.0
 ├── migrations/                # Alembic 数据库迁移
 ├── docs/                      # 设计文档
 ├── docker-compose.yml         # 本地开发环境
@@ -329,7 +340,8 @@ AI 操作端点统一异常映射：`ProviderNotConfiguredError` → 503 / `Valu
 - ✅ 测试基础设施（PostgreSQL + asyncpg + NullPool，`kms_test` 测试库）
 - ✅ 认证模块测试完成（27 用例：20 passed + 7 skipped，`tests/auth/`）
 - ✅ 文档模块测试完成（89 用例：81 passed + 8 skipped，`tests/documents/`）
-- ⚠️ 其余 6 个模块测试待编写（tags/ai/graph/collaboration/search/settings）
+- ✅ AI 模块测试完成（27 用例：24 passed + 3 skipped，`tests/ai/`，2026-06-12）
+- ⚠️ 其余 5 个模块测试待编写（tags/graph/collaboration/search/settings）
 
 **前端单元测试：**
 - ✅ 测试基础设施（Vitest + RTL + MSW + jsdom，`frontend/tests/`）
