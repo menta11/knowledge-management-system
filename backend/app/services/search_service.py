@@ -4,7 +4,7 @@ from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload
 
-from app.models.document import Document
+from app.models.document import Document, DocumentView
 from app.schemas.document import DocumentResponse
 
 
@@ -69,8 +69,9 @@ async def get_recent(
     result = await db.execute(
         select(Document)
         .options(joinedload(Document.tags))
-        .where(Document.owner_id == user_id)
-        .order_by(Document.updated_at.desc())
+        .join(DocumentView, DocumentView.document_id == Document.id)
+        .where(DocumentView.user_id == user_id)
+        .order_by(DocumentView.viewed_at.desc())
         .limit(limit)
     )
     return result.unique().scalars().all()
