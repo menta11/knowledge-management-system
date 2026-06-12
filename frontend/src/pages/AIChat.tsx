@@ -3,9 +3,10 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { Input, Button, App, Empty, Spin, Avatar, Select, Popconfirm } from 'antd';
 import {
   PlusOutlined, SendOutlined, DeleteOutlined,
-  RobotOutlined, UserOutlined,
+  RobotOutlined, UserOutlined, FileTextOutlined, PaperClipOutlined,
 } from '@ant-design/icons';
 import { useAIStore } from '../store/aiStore';
+import { useDocumentStore } from '../store/documentStore';
 
 export default function AIChat() {
   const { conversationId: routeConversationId } = useParams<{ conversationId?: string }>();
@@ -20,12 +21,17 @@ export default function AIChat() {
 
   const [inputValue, setInputValue] = useState('');
   const [searchValue, setSearchValue] = useState('');
+  const [referencedDocId, setReferencedDocId] = useState<string | null>(null);
+  const [referencedDocTitle, setReferencedDocTitle] = useState<string>('');
   const messagesEndRef = useRef<HTMLDivElement>(null);
+
+  const { documents, fetchDocuments } = useDocumentStore();
 
   // 加载对话列表
   useEffect(() => {
     fetchConversations();
-  }, [fetchConversations]);
+    fetchDocuments();
+  }, [fetchConversations, fetchDocuments]);
 
   // 路由中有 conversationId 时切换
   useEffect(() => {
@@ -73,13 +79,13 @@ export default function AIChat() {
       navigate(`/ai/${conv.id}`);
       // 发送到新对话
       setTimeout(() => {
-        useAIStore.getState().sendMessage(inputValue.trim());
+        useAIStore.getState().sendMessage(inputValue.trim(), referencedDocId || undefined);
       }, 100);
     } else {
-      await sendMessage(inputValue.trim());
+      await sendMessage(inputValue.trim(), referencedDocId || undefined);
     }
     setInputValue('');
-  }, [inputValue, currentConversationId, createConversation, navigate, sendMessage]);
+  }, [inputValue, currentConversationId, createConversation, navigate, sendMessage, referencedDocId]);
 
   const filteredConversations = searchValue
     ? conversations.filter((c) => c.title?.toLowerCase().includes(searchValue.toLowerCase()))
@@ -283,28 +289,72 @@ export default function AIChat() {
           {/* 输入区 */}
           <div style={{
             padding: '12px 24px 16px', borderTop: '1px solid var(--color-border)',
-            display: 'flex', gap: 8,
           }}>
-            <Input.TextArea
-              value={inputValue}
-              onChange={(e) => setInputValue(e.target.value)}
-              placeholder="输入消息，Enter 发送，Shift+Enter 换行..."
-              autoSize={{ minRows: 1, maxRows: 4 }}
-              style={{ borderRadius: 8, fontSize: 14, resize: 'none' }}
-              onPressEnter={(e) => {
-                if (!e.shiftKey) {
-                  e.preventDefault();
-                  handleSend();
+            {/* 文档引用指示器 */}
+            {referencedDocId && (
+              <div style={{
+                display: 'flex', alignItems: 'center', gap: 6,
+                padding: '4px 0 8px', fontSize: 12,
+              }}>
+                <FileTextOutlined style={{ color: 'var(--color-primary)' }} />
+                <span style={{ color: 'var(--color-text-secondary)' }}>
+                  引用: {referencedDocTitle}
+                </span>
+                <button
+                  onClick={() => { setReferencedDocId(null); setReferencedDocTitle(''); }}
+                  style={{
+                    border: 'none', background: 'none', cursor: 'pointer',
+                    color: 'var(--color-text-muted)', fontSize: 14, padding: 0, lineHeight: 1,
+                  }}
+                >
+                  ×
+                </button>
+              </div>
+            )}
+            <div style={{ display: 'flex', gap: 8 }}>
+              <Input.TextArea
+                value={inputValue}
+                onChange={(e) => setInputValue(e.target.value)}
+                placeholder="输入消息，Enter 发送，Shift+Enter 换行..."
+                autoSize={{ minRows: 1, maxRows: 4 }}
+                style={{ borderRadius: 8, fontSize: 14, resize: 'none' }}
+                onPressEnter={(e) => {
+                  if (!e.shiftKey) {
+                    e.preventDefault();
+                    handleSend();
+                  }
+                }}
+              />
+              {/* 文档引用按钮 */}
+              <Select
+                showSearch
+                placeholder="📎 引用文档"
+                optionFilterProp="label"
+                options={documents.map((d) => ({ value: d.id, label: d.title || '未命名文档' }))}
+                onChange={(val) => {
+                  const doc = documents.find((d) => d.id === val);
+                  if (doc) {
+                    setReferencedDocId(val);
+                    setReferencedDocTitle(doc.title || '');
+                  }
+                }}
+                style={{ width: 160, minWidth: 120 }}
+                size="small"
+                value={referencedDocId ? `${referencedDocId}::${referencedDocTitle}` : undefined}
+                labelRender={
+                  referencedDocId
+                    ? () => <span style={{ fontSize: 12 }}>{referencedDocTitle}</span>
+                    : undefined
                 }
-              }}
-            />
-            <Button
-              type="primary"
-              icon={<SendOutlined />}
-              onClick={handleSend}
-              loading={sending}
-              style={{ borderRadius: 8, height: 40, width: 40 }}
-            />
+              />
+              <Button
+                type="primary"
+                icon={<SendOutlined />}
+                onClick={handleSend}
+                loading={sending}
+                style={{ borderRadius: 8, height: 40, width: 40 }}
+              />
+            </div>
           </div>
         </div>
       </div>

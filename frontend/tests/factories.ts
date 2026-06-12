@@ -79,6 +79,7 @@ export function mockDocument(overrides?: Partial<Document> & { _favorited?: bool
     version: 1,
     created_at: '2026-06-10T10:00:00Z',
     updated_at: '2026-06-10T12:00:00Z',
+    tags: [],
     _favorited: false,
     ...overrides,
   };

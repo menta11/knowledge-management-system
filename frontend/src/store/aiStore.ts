@@ -14,7 +14,7 @@ interface AIState {
   deleteConversation: (id: string) => Promise<void>;
   setCurrentConversation: (id: string | null) => void;
   fetchMessages: (conversationId: string) => Promise<void>;
-  sendMessage: (content: string) => Promise<void>;
+  sendMessage: (content: string, documentId?: string) => Promise<void>;
 }
 
 export const useAIStore = create<AIState>((set, get) => ({
@@ -72,7 +72,7 @@ export const useAIStore = create<AIState>((set, get) => ({
     }
   },
 
-  sendMessage: async (content) => {
+  sendMessage: async (content, documentId?) => {
     const { currentConversationId } = get();
     if (!currentConversationId) return;
 
@@ -88,7 +88,7 @@ export const useAIStore = create<AIState>((set, get) => ({
     set((state) => ({ messages: [...state.messages, tempUserMsg], sending: true }));
 
     try {
-      const aiMsg = await aiApi.sendMessage(currentConversationId, content);
+      const aiMsg = await aiApi.sendMessage(currentConversationId, content, documentId);
       set((state) => ({
         messages: [...state.messages, aiMsg],
         sending: false,

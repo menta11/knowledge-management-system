@@ -5,9 +5,9 @@ const BASE = '/api/v1';
 
 // 默认测试数据
 const defaultDocs = [
-  mockDocument({ id: 'doc-1', title: '机器学习入门', summary: 'ML 基础', updated_at: '2026-06-10T12:00:00Z' }),
+  mockDocument({ id: 'doc-1', title: '机器学习入门', summary: 'ML 基础', tags: [mockTag({ id: 'tag-1', name: 'AI', color: 'blue' })], updated_at: '2026-06-10T12:00:00Z' }),
   mockDocument({ id: 'doc-2', title: '深度学习笔记', summary: 'DL 进阶', updated_at: '2026-06-10T11:00:00Z' }),
-  mockDocument({ id: 'doc-3', title: 'Python 数据处理', summary: 'Pandas 用法', updated_at: '2026-06-10T10:00:00Z' }),
+  mockDocument({ id: 'doc-3', title: 'Python 数据处理', summary: 'Pandas 用法', tags: [mockTag({ id: 'tag-2', name: 'Python', color: 'green' })], updated_at: '2026-06-10T10:00:00Z' }),
 ];
 
 const defaultTags = [
@@ -85,6 +85,36 @@ export const handlers = [
     return HttpResponse.json({ ...doc, ...body, updated_at: new Date().toISOString() });
   }),
 
+  // 给文档添加标签
+  http.post(`${BASE}/documents/:id/tags`, async ({ params, request }) => {
+    const { id } = params;
+    const doc = defaultDocs.find(d => d.id === id);
+    if (!doc) return HttpResponse.json({ detail: '文档不存在' }, { status: 404 });
+    const body = await request.json() as { tag_id: string };
+    const tag = defaultTags.find(t => t.id === body.tag_id);
+    if (!tag) return HttpResponse.json({ detail: '标签不存在' }, { status: 404 });
+    // 将标签添加到文档的 tags 列表中（如果是新标签）
+    const updatedTags = doc.tags.some(t => t.id === tag.id)
+      ? doc.tags
+      : [...doc.tags, tag];
+    const updated = { ...doc, tags: updatedTags };
+    // 更新 defaultDocs 中的缓存
+    const idx = defaultDocs.findIndex(d => d.id === id);
+    if (idx !== -1) defaultDocs[idx] = updated as typeof defaultDocs[0];
+    return HttpResponse.json(updated);
+  }),
+
+  // 从文档移除标签
+  http.delete(`${BASE}/documents/:id/tags/:tagId`, ({ params }) => {
+    const { id, tagId } = params;
+    const doc = defaultDocs.find(d => d.id === id);
+    if (!doc) return HttpResponse.json({ detail: '文档不存在' }, { status: 404 });
+    const updated = { ...doc, tags: doc.tags.filter(t => t.id !== tagId) };
+    const idx = defaultDocs.findIndex(d => d.id === id);
+    if (idx !== -1) defaultDocs[idx] = updated as typeof defaultDocs[0];
+    return HttpResponse.json(updated);
+  }),
+
   // 创建文档
   http.post(`${BASE}/documents`, async ({ request }) => {
     const body = await request.json() as Record<string, unknown>;
@@ -119,8 +149,63 @@ export const handlers = [
   // ─── 标签 ──────────────────────────────────────
 
   http.get(`${BASE}/tags`, () =>
-    HttpResponse.json(defaultTags)
+    HttpResponse.json([...defaultTags])
   ),
+
+  http.post(`${BASE}/tags`, async ({ request }) => {
+    const body = await request.json() as { name: string; color?: string; description?: string };
+    // 模拟重复检查
+    if (defaultTags.some(t => t.name === body.name)) {
+      return HttpResponse.json({ detail: 'Tag with this name already exists' }, { status: 400 });
+    }
+    const newTag = mockTag({
+      id: `tag-${defaultTags.length + 1}`,
+      name: body.name,
+      color: body.color || null,
+      description: body.description || null,
+      usage_count: 0,
+      created_at: new Date().toISOString(),
+    });
+    defaultTags.push(newTag);
+    return HttpResponse.json(newTag, { status: 201 });
+  }),
+
+  http.put(`${BASE}/tags/:id`, async ({ params, request }) => {
+    const { id } = params;
+    const body = await request.json() as { name?: string; color?: string; description?: string };
+    // 模拟名称冲突检查
+    if (body.name && defaultTags.some(t => t.name === body.name && t.id !== id)) {
+      return HttpResponse.json({ detail: 'Tag with this name already exists' }, { status: 409 });
+    }
+    const idx = defaultTags.findIndex(t => t.id === id);
+    if (idx === -1) return HttpResponse.json({ detail: 'Tag not found' }, { status: 404 });
+    defaultTags[idx] = { ...defaultTags[idx], ...body };
+    return HttpResponse.json(defaultTags[idx]);
+  }),
+
+  http.delete(`${BASE}/tags/:id`, ({ params }) => {
+    const { id } = params;
+    const idx = defaultTags.findIndex(t => t.id === id);
+    if (idx === -1) return HttpResponse.json({ detail: 'Tag not found' }, { status: 404 });
+    defaultTags.splice(idx, 1);
+    return new HttpResponse(null, { status: 204 });
+  }),
+
+  http.get(`${BASE}/tags/:id/documents`, ({ params }) => {
+    const { id } = params;
+    const tag = defaultTags.find(t => t.id === id);
+    if (!tag) return HttpResponse.json({ detail: 'Tag not found' }, { status: 404 });
+    // 返回模拟的文档列表（基于 tag-1 返回 AI 标签的文档）
+    if (id === 'tag-1') {
+      return HttpResponse.json(mockDocumentListResponse({
+        total: 1,
+        items: [defaultDocs[0]], // 机器学习入门 (has AI tag)
+        page: 1,
+        page_size: 20,
+      }));
+    }
+    return HttpResponse.json(mockDocumentListResponse({ total: 0, items: [] }));
+  }),
 
   // ─── AI ────────────────────────────────────────
 

@@ -60,6 +60,9 @@ async def delete_conversation(db: AsyncSession, conv_id: uuid.UUID) -> None:
     result = await db.execute(select(AIConversation).where(AIConversation.id == conv_id))
     conv = result.scalar_one_or_none()
     if conv:
+        # 先删除关联的消息，再删除对话
+        from sqlalchemy import delete
+        await db.execute(delete(AIMessage).where(AIMessage.conversation_id == conv_id))
         await db.delete(conv)
         await db.commit()
 
@@ -211,11 +214,12 @@ async def generate_tags(db: AsyncSession, doc_id: uuid.UUID) -> dict:
         {
             "role": "system",
             "content": (
-                "你是一个知识管理助手。请为以下文档生成相关标签。"
+                "你是一个知识管理助手。请为以下文档生成最贴切的标签。"
                 "只返回一个 JSON 数组，不要包含其他文字。"
-                '示例: ["Python", "Web 开发", "教程"]\n'
-                "每个标签 1-3 个词，首字母大写，生成 3-7 个标签。\n"
-                f"已有的标签（可复用）: {existing_names[:50]}"
+                '示例: ["Python", "Web 开发"]\n'
+                "每个标签 1-3 个词，生成 2-3 个标签。\n"
+                "优先从已有标签中选择最匹配的；只有在没有合适标签时才创建新标签。\n"
+                f"已有的标签: {existing_names}"
             ),
         },
         {
