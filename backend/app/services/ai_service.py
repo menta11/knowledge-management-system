@@ -85,6 +85,39 @@ async def get_messages(db: AsyncSession, conv_id: uuid.UUID) -> list[AIMessage]:
     return result.scalars().all()
 
 
+async def save_messages(
+    db: AsyncSession, conv_id: uuid.UUID, messages: list[dict],
+) -> list[AIMessage]:
+    """批量保存消息到对话（不调用 AI），用于快捷操作的持久化。
+
+    messages: [{"role": "user", "content": "..."}, {"role": "assistant", "content": "..."}]
+    """
+    result = await db.execute(select(AIConversation).where(AIConversation.id == conv_id))
+    conv = result.scalar_one_or_none()
+    if not conv:
+        raise ValueError("对话不存在")
+
+    saved: list[AIMessage] = []
+    for msg_data in messages:
+        msg = AIMessage(
+            conversation_id=conv_id,
+            role=msg_data["role"],
+            content=msg_data["content"],
+        )
+        db.add(msg)
+        saved.append(msg)
+
+    # 首条消息时自动设置对话标题
+    if not conv.title and saved:
+        first_content = saved[0].content or ""
+        conv.title = first_content[:100]
+
+    await db.commit()
+    for m in saved:
+        await db.refresh(m)
+    return saved
+
+
 # ---------------------------------------------------------------------------
 # AI 对话
 # ---------------------------------------------------------------------------

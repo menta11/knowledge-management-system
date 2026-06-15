@@ -15,6 +15,7 @@ interface AIState {
   setCurrentConversation: (id: string | null) => void;
   fetchMessages: (conversationId: string) => Promise<void>;
   sendMessage: (content: string, documentId?: string) => Promise<void>;
+  addMessages: (messages: { role: string; content: string }[]) => Promise<void>;
 }
 
 export const useAIStore = create<AIState>((set, get) => ({
@@ -103,6 +104,43 @@ export const useAIStore = create<AIState>((set, get) => ({
         created_at: new Date().toISOString(),
       };
       set((state) => ({ messages: [...state.messages, errorMsg], sending: false }));
+    }
+  },
+
+  addMessages: async (messages) => {
+    const { currentConversationId } = get();
+    if (!currentConversationId) return;
+
+    // 乐观更新：先显示所有消息
+    const tempMessages: AIMessage[] = messages.map((m, i) => ({
+      id: `temp-batch-${Date.now()}-${i}`,
+      conversation_id: currentConversationId,
+      role: m.role as AIMessage['role'],
+      content: m.content,
+      tokens_used: null,
+      created_at: new Date().toISOString(),
+    }));
+    set((state) => ({ messages: [...state.messages, ...tempMessages], sending: true }));
+
+    try {
+      const savedMessages = await aiApi.saveMessages(currentConversationId, messages);
+      // 用服务端返回的真实消息替换临时消息
+      set((state) => ({
+        messages: [
+          ...state.messages.filter((m) => !m.id.startsWith('temp-batch-')),
+          ...savedMessages,
+        ],
+        sending: false,
+      }));
+    } catch {
+      set((state) => ({
+        messages: state.messages.map((m) =>
+          m.id.startsWith('temp-batch-')
+            ? { ...m, content: `${m.content}\n\n⚠️ 保存失败` }
+            : m,
+        ),
+        sending: false,
+      }));
     }
   },
 }));
