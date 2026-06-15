@@ -41,7 +41,7 @@ docker compose exec backend alembic upgrade head
 
 - **前端：** React 19 + TypeScript + Vite + Ant Design 6
 - **后端：** Python 3.12 / FastAPI
-- **数据库：** PostgreSQL（全文搜索；pgvector 未安装，语义搜索暂不可用）
+- **数据库：** PostgreSQL 17（全文搜索；pgvector v0.8.2 已安装）
 - **缓存：** Redis（已配置但未使用）
 - **ORM：** SQLAlchemy 2.0 + Alembic 迁移
 - **AI：** 多模型支持（GPT-5.5 / Claude Sonnet 6 / DeepSeek V4 / Gemini 3.5 Flash / Ollama 统一接口，1M 上下文）
@@ -174,7 +174,7 @@ knowledge-management-system/
 | `document_shares` | 文档分享权限 | id, document_id(FK), shared_by(FK), shared_with(FK), permission(ENUM), expires_at |
 | `comments` | 文档评论（支持嵌套） | id, document_id(FK), user_id(FK), parent_id(FK→self), content |
 
-> **注意：** `documents.embedding` 列（pgvector VECTOR(1536)）暂时注释，等安装 pgvector 扩展后启用。
+> **注意：** `documents.embedding` 使用 pgvector VECTOR 类型（不限维度），已启用。AI Provider 通过 `is_chat_enabled` / `is_embedding_enabled` 独立控制。
 
 ### ENUM 类型
 
@@ -189,7 +189,7 @@ knowledge-management-system/
 - 标签为 VARCHAR 动态字符串，由 AI 分析文档后自动生成，非 ENUM
 - 标签用户隔离：`tags.owner_id` + `(name, owner_id)` 复合唯一约束，不同用户可有同名标签
 - documents.parent_id 自引用实现树状目录
-- documents.embedding 使用 pgvector 支持语义搜索（暂未安装）
+- documents.embedding 使用 pgvector 支持语义搜索（已安装 v0.8.2）
 - knowledge_edges 加权有向图实现知识关联
 - document_versions 独立表保存完整版本历史
 - ai_providers 存储加密 API Key，UI 可视化配置，无需手动改 .env
@@ -264,14 +264,17 @@ knowledge-management-system/
 
 ### 默认模型版本
 
-| Provider 类型 | 默认模型 |
-|--------------|---------|
-| OpenAI | `gpt-5.5` |
-| Anthropic | `claude-sonnet-6-20260514` |
-| DeepSeek | `deepseek-v4` |
-| Google | `gemini-3.5-flash` |
-| Ollama | `llama3`（本地） |
-| OpenAI 兼容 | `gpt-3.5-turbo`（用户自定义） |
+| Provider 类型 | Chat 默认模型 | Embedding 默认模型 |
+|--------------|-------------|-------------------|
+| OpenAI | `gpt-5.5` | `text-embedding-3-small` |
+| Anthropic | `claude-sonnet-6-20260514` | 不支持 |
+| DeepSeek | `deepseek-v4` | 不支持 |
+| Google | `gemini-3.5-flash` | `text-embedding-004` |
+| Ollama | `llama3`（本地） | — |
+| OpenAI 兼容 | `gpt-3.5-turbo` | 由用户指定 |
+| 硅基流动 | `Qwen/Qwen2.5-7B-Instruct` | `BAAI/bge-m3` |
+
+> **Chat/Embedding 分离：** 每个 Provider 有独立的 `is_chat_enabled` / `is_embedding_enabled` 开关。设置页拆为两个子区，各自唯一启用，互不干扰。
 
 ### 五大 AI 操作
 
@@ -303,9 +306,12 @@ AI 操作端点统一异常映射：`ProviderNotConfiguredError` → 503 / `Valu
 - ✅ AI Provider 适配器层（BaseAIProvider + OpenAI/Anthropic/Google 适配器 + 工厂函数）
 - ✅ AI 服务方法（对话、总结、���签、对比、关联）已接入真实 Provider
 - ✅ Provider 测试连接 + 获取模型列表已接入真实 API
-- ⚠️ 语义搜索仍为占位符（需安装 pgvector + embedding 管线）
+- ✅ 语义搜索已实现（pgvector cosine_distance + 前端"关键词/语义"切换）
+- ✅ Embedding 自动生成（创建/编辑文档时自动调用 Provider）
+- ✅ Chat/Embedding 模型分离（is_chat_enabled / is_embedding_enabled，设置页两个子区）
+- ✅ 图谱模块权限修复（get_node_network 所有权检查 + 边操作权限验证）
+- ✅ 图谱前端修复（孤立节点显示 + 标题替代UUID + 全屏/导出/手动关联/编辑关联）
 - ⚠️ Redis 已配置但未使用
-- ⚠️ documents.embedding 列暂注释（需安装 pgvector）
 - ✅ 文档导入（POST /documents/import + 7 种格式解析器注册表 + 自动 AI 打标签，2026-06-10）
 - ✅ 文档列表标签筛选（GET /documents?tag=xxx + join document_tags，2026-06-10）
 - ✅ content_type ENUM 扩充至 10 个值（+ pdf/docx/xlsx/pptx/html/plain_text，2026-06-10）
@@ -538,9 +544,20 @@ npx playwright test --headed         # 可视化浏览器
 - 新增 Alembic 迁移 `e8f9a0b1c2d3_add_owner_id_to_tags`
 - 标签模块测试 30 用例（27 passed + 3 skip），新增 5 个跨用户隔离测试（TC-TAG-024~028）
 
+**2026-06-15 pgvector 语义搜索 + 图谱修复 + Chat/Embedding 分离（commit `9993dc1`）：**
+- pgvector v0.8.2 编译安装，documents.embedding 列启用
+- semantic_search 从占位符改为真实向量搜索（cosine_distance）
+- Embedding 自动生成管道（创建/编辑文档时自动调用 Provider）
+- Chat/Embedding 模型分离：is_chat_enabled / is_embedding_enabled 独立开关
+- 设置页拆为 Chat 模型配置 + Embedding 模型配置两个子区
+- 图谱模块权限修复：get_node_network 所有权检查 + 边操作权限验证
+- 图谱前端修复：孤立节点显示 + 标题替代UUID + 全屏/导出/手动关联/编辑关联
+- 重复边改为三重唯一（source+target+relation_type）
+- 硅基流动接入（BAAI/bge-m3，1024维） + 回填脚本
+
 ## 待实现功能
 
-- **语义搜索**：需要安装 pgvector + embedding 生成管线 + 向量查询（`generate_embedding` 接口已就绪）
+- **知识图谱自动关联**：利用 embedding 余弦相似度 + LLM 自动建议/创建文档关联边
 - **SSE 流式对话**：`chat_stream` 接口已就绪，需新增 SSE 端点 + 前端 EventSource 接收
 - **Redis 缓存集成**
 - **分享与评论功能**：文档分享 Modal + 评论组件（前端 API 已就绪，UI 待补）
@@ -558,4 +575,4 @@ npx playwright test --headed         # 可视化浏览器
 
 ---
 
-> 此文件随开发进度同步更新，最后更新：2026-06-15 标签用户隔离修复（后端 30 用例标签模块 + 6 个端点安全加固）
+> 此文件随开发进度同步更新，最后更新：2026-06-15 pgvector 语义搜索 + 图谱修复 + Chat/Embedding 分离（后端 162 passed + 前端 76 passed）
