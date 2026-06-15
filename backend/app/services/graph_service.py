@@ -137,7 +137,7 @@ async def _edge_exists(db: AsyncSession, source_id: uuid.UUID, target_id: uuid.U
 async def auto_relate_documents(db: AsyncSession, user_id: uuid.UUID) -> dict:
     """基于 Embedding 自动发现文档关联。
 
-    使用余弦相似度找 top-3 候选，LLM 推断关系类型后自动创建边。
+    使用余弦相似度找 top-3 候选（距离 < 0.3），LLM 推断关系类型后自动创建边。
     返回 {"created": int, "skipped": int}。
     """
     from app.services.ai_providers import ProviderNotConfiguredError, get_default_adapter
@@ -172,12 +172,12 @@ async def auto_relate_documents(db: AsyncSession, user_id: uuid.UUID) -> dict:
                 Document.id != doc.id,
             )
             .order_by("dist")
-            .limit(5)
+            .limit(3)
         )
         candidates = [(row[0], row[1], row[2]) for row in similar.all()]
 
         for cand_id, cand_title, distance in candidates:
-            if distance > 0.8:  # 相似度不够
+            if distance > 0.3:  # 相似度不够，跳��
                 continue
             if await _edge_exists(db, doc.id, cand_id):
                 skipped += 1
