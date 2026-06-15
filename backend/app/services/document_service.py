@@ -30,7 +30,7 @@ async def list_documents(
         query = (
             query.join(DocumentTag, Document.id == DocumentTag.document_id)
             .join(Tag, DocumentTag.tag_id == Tag.id)
-            .where(Tag.name == tag)
+            .where(Tag.name == tag, Tag.owner_id == owner_id)
         )
     if favorited:
         query = query.join(Favorite, Favorite.document_id == Document.id).where(

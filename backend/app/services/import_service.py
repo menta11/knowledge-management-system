@@ -62,7 +62,7 @@ async def import_document(
     tag_status = "skipped"
     message: str | None = None
     try:
-        result = await ai_service.generate_tags(db, doc.id)
+        result = await ai_service.generate_tags(db, doc.id, owner_id)
         tags = result.get("tags", [])
         tag_status = "generated"
     except ProviderNotConfiguredError:

@@ -27,7 +27,7 @@ async def auth_headers(client: AsyncClient) -> dict:
 
 @pytest.fixture
 async def second_user(client: AsyncClient) -> dict:
-    """第二个用户，用于验证标签为全局资源"""
+    """第二个用户，用于验证标签用户隔离"""
     headers = await _register_and_login(client, "tag_user2", "tag_user2@test.com")
     me = await client.get("/api/v1/auth/me", headers=headers)
     return {"headers": headers, "user_id": me.json()["id"]}

@@ -17,8 +17,19 @@ from app.models.tag import Tag
 
 
 async def _get_document(db: AsyncSession, doc_id: uuid.UUID) -> Document:
-    """加载文档，不存在时抛 ValueError。"""
+    """加载文档，不存在时抛 ValueError（内部使用，不检查所有权）。"""
     result = await db.execute(select(Document).where(Document.id == doc_id))
+    doc = result.scalar_one_or_none()
+    if not doc:
+        raise ValueError("文档不存在")
+    return doc
+
+
+async def _get_owned_document(db: AsyncSession, doc_id: uuid.UUID, user_id: uuid.UUID) -> Document:
+    """加载文档并验证所有权，不存在或无权限时抛 ValueError。"""
+    result = await db.execute(
+        select(Document).where(Document.id == doc_id, Document.owner_id == user_id)
+    )
     doc = result.scalar_one_or_none()
     if not doc:
         raise ValueError("文档不存在")
@@ -81,6 +92,7 @@ async def get_messages(db: AsyncSession, conv_id: uuid.UUID) -> list[AIMessage]:
 
 async def send_message(
     db: AsyncSession, conv_id: uuid.UUID, content: str,
+    user_id: uuid.UUID,
     document_id: uuid.UUID | None = None,
 ) -> AIMessage:
     """发送消息并获取 AI 回复。
@@ -119,7 +131,7 @@ async def send_message(
     messages: list[dict] = []
     system_parts: list[str] = ["你是一个知识管理助手。"]
     if document_id:
-        doc = await _get_document(db, document_id)
+        doc = await _get_owned_document(db, document_id, user_id)
         doc_text = (doc.content or "")[:MAX_CONTEXT_CHARS]
         system_parts.append(
             f"以下是用户引用的文档「{doc.title}」的内容，请基于这些内容回答用户的问题。"
@@ -162,9 +174,9 @@ async def send_message(
 # ---------------------------------------------------------------------------
 
 
-async def summarize_document(db: AsyncSession, doc_id: uuid.UUID) -> dict:
+async def summarize_document(db: AsyncSession, doc_id: uuid.UUID, user_id: uuid.UUID) -> dict:
     """总结文档内容并回填 summary 字段。"""
-    doc = await _get_document(db, doc_id)
+    doc = await _get_owned_document(db, doc_id, user_id)
     if not doc.content:
         return {"summary": "文档没有可供总结的内容。"}
 
@@ -195,9 +207,9 @@ async def summarize_document(db: AsyncSession, doc_id: uuid.UUID) -> dict:
     return {"summary": summary}
 
 
-async def generate_tags(db: AsyncSession, doc_id: uuid.UUID) -> dict:
+async def generate_tags(db: AsyncSession, doc_id: uuid.UUID, user_id: uuid.UUID) -> dict:
     """基于文档内容自动生成标签，并自动创建不存在的标签。"""
-    doc = await _get_document(db, doc_id)
+    doc = await _get_owned_document(db, doc_id, user_id)
     if not doc.content:
         return {"tags": []}
 
@@ -205,8 +217,10 @@ async def generate_tags(db: AsyncSession, doc_id: uuid.UUID) -> dict:
 
     adapter = await get_default_adapter(db)
 
-    # 加载已有标签名列表，帮助 LLM 复用
-    existing_tags_result = await db.execute(select(Tag))
+    # 加载当前用户的已有标签名列表，帮助 LLM 复用
+    existing_tags_result = await db.execute(
+        select(Tag).where(Tag.owner_id == user_id)
+    )
     existing_tags = existing_tags_result.scalars().all()
     existing_names = [t.name for t in existing_tags]
 
@@ -245,11 +259,13 @@ async def generate_tags(db: AsyncSession, doc_id: uuid.UUID) -> dict:
         if not name:
             continue
 
-        # 查找或创建标签
-        existing = await db.execute(select(Tag).where(Tag.name == name))
+        # 查找或创建标签（限定当前用户）
+        existing = await db.execute(
+            select(Tag).where(Tag.name == name, Tag.owner_id == user_id)
+        )
         tag = existing.scalar_one_or_none()
         if not tag:
-            tag = Tag(name=name, usage_count=0)
+            tag = Tag(name=name, owner_id=user_id, usage_count=0)
             db.add(tag)
             await db.flush()
 
@@ -271,10 +287,10 @@ async def generate_tags(db: AsyncSession, doc_id: uuid.UUID) -> dict:
     return {"tags": resolved_tags}
 
 
-async def compare_documents(db: AsyncSession, doc_id_a: uuid.UUID, doc_id_b: uuid.UUID) -> dict:
+async def compare_documents(db: AsyncSession, doc_id_a: uuid.UUID, doc_id_b: uuid.UUID, user_id: uuid.UUID) -> dict:
     """对比两篇文档内容。"""
-    doc_a = await _get_document(db, doc_id_a)
-    doc_b = await _get_document(db, doc_id_b)
+    doc_a = await _get_owned_document(db, doc_id_a, user_id)
+    doc_b = await _get_owned_document(db, doc_id_b, user_id)
 
     from app.services.ai_providers import get_default_adapter
 
@@ -302,9 +318,9 @@ async def compare_documents(db: AsyncSession, doc_id_a: uuid.UUID, doc_id_b: uui
     return {"comparison": comparison}
 
 
-async def find_related(db: AsyncSession, doc_id: uuid.UUID) -> dict:
+async def find_related(db: AsyncSession, doc_id: uuid.UUID, user_id: uuid.UUID) -> dict:
     """基于 LLM 分析推荐关联文档（简单版，无需 embedding）。"""
-    doc = await _get_document(db, doc_id)
+    doc = await _get_owned_document(db, doc_id, user_id)
 
     # 查询同用户的其他文档
     result = await db.execute(
@@ -362,9 +378,9 @@ async def find_related(db: AsyncSession, doc_id: uuid.UUID) -> dict:
     return {"related": related}
 
 
-async def ask_about_document(db: AsyncSession, doc_id: uuid.UUID, question: str) -> dict:
+async def ask_about_document(db: AsyncSession, doc_id: uuid.UUID, question: str, user_id: uuid.UUID) -> dict:
     """基于文档内容回答用户问题（无状态问答，不写入对话历史）。"""
-    doc = await _get_document(db, doc_id)
+    doc = await _get_owned_document(db, doc_id, user_id)
 
     from app.services.ai_providers import get_default_adapter
 
