@@ -17,3 +17,44 @@
   --radius-card: 10px;
   --radius-btn: 8px;
 }
+
+/* Dark theme */
+[data-theme="dark"] {
+  --color-primary: #60a5fa;
+  --color-primary-hover: #3b82f6;
+  --color-bg: #111827;
+  --color-bg-sidebar: #1f2937;
+  --color-bg-panel: #1a1f2e;
+  --color-bg-hover: #374151;
+  --color-text-primary: #f3f4f6;
+  --color-text-secondary: #9ca3af;
+  --color-text-muted: #6b7280;
+  --color-border: #374151;
+  --color-success: #34d399;
+  --color-danger: #f87171;
+}
+
+/* Auto: follow system preference */
+@media (prefers-color-scheme: dark) {
+  [data-theme="auto"] {
+    --color-primary: #60a5fa;
+    --color-primary-hover: #3b82f6;
+    --color-bg: #111827;
+    --color-bg-sidebar: #1f2937;
+    --color-bg-panel: #1a1f2e;
+    --color-bg-hover: #374151;
+    --color-text-primary: #f3f4f6;
+    --color-text-secondary: #9ca3af;
+    --color-text-muted: #6b7280;
+    --color-border: #374151;
+    --color-success: #34d399;
+    --color-danger: #f87171;
+  }
+}
+
+/* html/body background follows theme */
+html, body {
+  background: var(--color-bg);
+  color: var(--color-text-primary);
+  transition: background 0.2s, color 0.2s;
+}

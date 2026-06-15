@@ -254,7 +254,7 @@ export default function AIChat() {
                   <div style={{
                     maxWidth: '70%', padding: '10px 14px', borderRadius: 12,
                     fontSize: 14, lineHeight: 1.6,
-                    background: msg.role === 'user' ? 'var(--color-primary)' : '#f3f4f6',
+                    background: msg.role === 'user' ? 'var(--color-primary)' : 'var(--color-bg-hover)',
                     color: msg.role === 'user' ? '#fff' : 'var(--color-text-primary)',
                   }}>
                     {msg.content}
@@ -277,7 +277,7 @@ export default function AIChat() {
                 <Avatar size={32} icon={<RobotOutlined />} style={{ background: '#eff6ff', color: 'var(--color-primary)' }} />
                 <div style={{
                   padding: '10px 14px', borderRadius: 12,
-                  background: '#f3f4f6', fontSize: 13, color: 'var(--color-text-muted)',
+                  background: 'var(--color-bg-hover)', fontSize: 13, color: 'var(--color-text-muted)',
                 }}>
                   AI 正在思考...
                 </div>

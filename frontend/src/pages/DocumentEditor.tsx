@@ -204,12 +204,12 @@ export default function DocumentEditor() {
               placeholder="无标题文档"
               style={{
                 border: 'none', outline: 'none', fontSize: 28, fontWeight: 700,
-                width: '100%', color: '#111827', background: 'transparent',
+                width: '100%', color: 'var(--color-text-primary)', background: 'transparent',
               }}
             />
             <div style={{
               display: 'flex', alignItems: 'center', gap: 6,
-              marginTop: 10, paddingBottom: 16, borderBottom: '1px solid #f3f4f6',
+              marginTop: 10, paddingBottom: 16, borderBottom: '1px solid var(--color-border)',
             }}>
               {docTags.map((tag) => (
                 <TagPill
@@ -224,7 +224,7 @@ export default function DocumentEditor() {
                 onClick={() => setShowTagSelector(true)}
                 style={{
                   padding: '3px 10px', borderRadius: 12, fontSize: 11,
-                  color: 'var(--color-text-muted)', border: '1px dashed #d1d5db',
+                  color: 'var(--color-text-muted)', border: '1px dashed var(--color-border)',
                   cursor: 'pointer', background: 'none',
                 }}
                 onMouseEnter={(e) => {
@@ -232,7 +232,7 @@ export default function DocumentEditor() {
                   e.currentTarget.style.color = 'var(--color-primary)';
                 }}
                 onMouseLeave={(e) => {
-                  e.currentTarget.style.borderColor = '#d1d5db';
+                  e.currentTarget.style.borderColor = 'var(--color-border)';
                   e.currentTarget.style.color = 'var(--color-text-muted)';
                 }}
               >

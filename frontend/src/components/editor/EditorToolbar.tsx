@@ -25,7 +25,7 @@ function ToolBtn({ onClick, active, title, children }: ToolButtonProps) {
       style={{
         width: 32, height: 32, display: 'flex', alignItems: 'center',
         justifyContent: 'center', borderRadius: 6, cursor: 'pointer',
-        border: 'none', background: active ? '#e0f2fe' : 'none',
+        border: 'none', background: active ? 'var(--color-bg-hover)' : 'none',
         color: active ? 'var(--color-primary)' : 'var(--color-text-secondary)',
         fontSize: 14, transition: 'all 0.15s',
       }}
@@ -51,7 +51,7 @@ export default function EditorToolbar({ editor }: EditorToolbarProps) {
   return (
     <div style={{
       display: 'flex', alignItems: 'center', gap: 2,
-      padding: '8px 48px', borderBottom: '1px solid #f3f4f6', flexShrink: 0,
+      padding: '8px 48px', borderBottom: '1px solid var(--color-border)', flexShrink: 0,
     }}>
       {/* 撤销/重做 */}
       <ToolBtn onClick={() => editor.chain().focus().undo().run()} title="撤销">

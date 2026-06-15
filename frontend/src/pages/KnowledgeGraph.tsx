@@ -229,7 +229,7 @@ export default function KnowledgeGraph() {
         {/* 浮动工具栏 - 左上 */}
         <div style={{
           position: 'absolute', top: 12, left: 12,
-          background: '#fff', borderRadius: 8,
+          background: 'var(--color-bg)', borderRadius: 8,
           boxShadow: '0 2px 8px rgba(0,0,0,0.1)',
           display: 'flex', flexDirection: 'column', gap: 2, padding: 4,
         }}>
@@ -246,7 +246,7 @@ export default function KnowledgeGraph() {
         {/* 图例 - 左下 */}
         <div style={{
           position: 'absolute', bottom: 12, left: 12,
-          background: '#fff', borderRadius: 8, padding: '8px 12px',
+          background: 'var(--color-bg)', borderRadius: 8, padding: '8px 12px',
           boxShadow: '0 2px 8px rgba(0,0,0,0.1)',
           fontSize: 11,
         }}>
@@ -269,7 +269,7 @@ export default function KnowledgeGraph() {
         {stats && (
           <div style={{
             position: 'absolute', top: 12, right: 12,
-            background: '#fff', borderRadius: 8, padding: '8px 14px',
+            background: 'var(--color-bg)', borderRadius: 8, padding: '8px 14px',
             boxShadow: '0 2px 8px rgba(0,0,0,0.1)',
             display: 'flex', gap: 16, fontSize: 12,
           }}>
@@ -282,7 +282,7 @@ export default function KnowledgeGraph() {
         {/* 筛选 - 右上（统计下方） */}
         <div style={{
           position: 'absolute', top: 56, right: 12,
-          background: '#fff', borderRadius: 8, padding: '8px 12px',
+          background: 'var(--color-bg)', borderRadius: 8, padding: '8px 12px',
           boxShadow: '0 2px 8px rgba(0,0,0,0.1)', fontSize: 12,
         }}>
           {Object.entries(RELATION_CONFIG).map(([key, config]) => (

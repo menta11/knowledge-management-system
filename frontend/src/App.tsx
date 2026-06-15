@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, Outlet } from 'react-router-dom';
-import { App as AntApp, ConfigProvider } from 'antd';
+import { App as AntApp, ConfigProvider, theme } from 'antd';
 import zhCN from 'antd/locale/zh_CN';
 import AppLayout from './layouts/AppLayout';
 import AuthLayout from './layouts/AuthLayout';
@@ -16,6 +16,7 @@ import Settings from './pages/Settings';
 import Login from './pages/Login';
 import Register from './pages/Register';
 import { useAuthStore } from './store/authStore';
+import { useThemeStore } from './store/themeStore';
 import './styles/tokens.css';
 
 /** 需要登录才能访问的路由 */
@@ -39,6 +40,7 @@ function GuestRoute() {
 function App() {
   const loadUser = useAuthStore((s) => s.loadUser);
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+  const effectiveTheme = useThemeStore((s) => s.effective);
 
   // 启动时若已有 token 但 user 未加载（如刷新页面），重新拉取用户信息，
   // 避免侧边栏头像等依赖 user 的组件长时间显示 fallback。
@@ -52,6 +54,7 @@ function App() {
     <ConfigProvider
       locale={zhCN}
       theme={{
+        algorithm: effectiveTheme === 'dark' ? theme.darkAlgorithm : theme.defaultAlgorithm,
         token: {
           colorPrimary: '#3b82f6',
           borderRadius: 8,

@@ -75,14 +75,24 @@ async def update_me(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    if req.username is not None:
+    if req.username is not None and req.username != current_user.username:
+        existing = await db.execute(
+            select(User).where(User.username == req.username)
+        )
+        if existing.scalar_one_or_none():
+            raise HTTPException(status_code=409, detail="用户名已被使用")
         current_user.username = req.username
-    if req.email is not None:
+    if req.email is not None and req.email != current_user.email:
+        existing = await db.execute(
+            select(User).where(User.email == req.email)
+        )
+        if existing.scalar_one_or_none():
+            raise HTTPException(status_code=409, detail="邮箱已被使用")
         current_user.email = req.email
     if req.avatar_url is not None:
         current_user.avatar_url = req.avatar_url
     if req.preferences is not None:
-        current_user.preferences = req.preferences
+        current_user.preferences = {**current_user.preferences, **req.preferences}
     await db.commit()
     await db.refresh(current_user)
     return current_user

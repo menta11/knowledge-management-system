@@ -124,7 +124,7 @@ export default function DocCard({
         border: '1px solid var(--color-border)',
         cursor: 'pointer',
         transition: 'all 0.15s',
-        background: '#fff',
+        background: 'var(--color-bg)',
       }}
       onMouseEnter={(e) => {
         e.currentTarget.style.borderColor = 'var(--color-primary)';

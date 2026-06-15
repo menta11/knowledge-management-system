@@ -99,8 +99,8 @@ function AITab({ documentId }: { documentId: string; messageApi: ReturnType<type
           <div
             key={i}
             style={{
-              background: msg.role === 'user' ? 'var(--color-primary)' : '#eff6ff',
-              color: msg.role === 'user' ? '#fff' : '#374151',
+              background: msg.role === 'user' ? 'var(--color-primary)' : 'var(--color-bg-hover)',
+              color: msg.role === 'user' ? '#fff' : 'var(--color-text-primary)',
               borderRadius: 8, padding: '8px 10px', marginBottom: 6,
               fontSize: 12, lineHeight: 1.6,
               marginLeft: msg.role === 'user' ? 20 : 0,
@@ -168,7 +168,7 @@ function RelationsTab({ documentId, messageApi }: { documentId: string; messageA
               style={{
                 display: 'flex', gap: 8, padding: 10,
                 border: '1px solid var(--color-border)', borderRadius: 8,
-                marginBottom: 6, cursor: 'pointer', background: '#fff',
+                marginBottom: 6, cursor: 'pointer', background: 'var(--color-bg)',
               }}
             >
               <div style={{
@@ -205,8 +205,8 @@ function RelationsTab({ documentId, messageApi }: { documentId: string; messageA
       {/* AI 建议 */}
       <div style={{ fontSize: 11, color: 'var(--color-text-muted)', margin: '16px 0 10px' }}>AI 建议</div>
       <div style={{
-        background: '#eff6ff', borderRadius: 8, padding: 10,
-        fontSize: 12, color: '#374151', lineHeight: 1.6,
+        background: 'var(--color-bg-hover)', borderRadius: 8, padding: 10,
+        fontSize: 12, color: 'var(--color-text-primary)', lineHeight: 1.6,
       }}>
         <div style={{ fontWeight: 600, color: 'var(--color-primary)', marginBottom: 4, fontSize: 11 }}>
           💡 发现潜在关联
@@ -240,7 +240,7 @@ function VersionsTab({ documentId, messageApi }: { documentId: string; messageAp
         versions.map((v, i) => (
           <div key={v.id} style={{
             display: 'flex', gap: 10, padding: '8px 0',
-            borderBottom: '1px solid #f3f4f6',
+            borderBottom: '1px solid var(--color-border)',
           }}>
             <div style={{
               width: 8, height: 8, borderRadius: '50%',

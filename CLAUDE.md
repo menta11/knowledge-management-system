@@ -66,7 +66,7 @@ knowledge-management-system/
 │       ├── hooks/             # 自定义 Hooks
 │       ├── layouts/           # 布局组件（AppLayout/AuthLayout）
 │       ├── pages/             # 页面组件（9 个完整业务页 + Login/Register）
-│       ├── store/             # 状态管理（authStore/documentStore/aiStore）
+│       ├── store/             # 状态管理（authStore/documentStore/aiStore/themeStore）
 │       ├── styles/            # Design Tokens
 │       ├── types/             # TypeScript 类型定义（9 文件）
 │       └── utils/             # 工具函数
@@ -282,7 +282,7 @@ knowledge-management-system/
 
 ### AI 模型扩展流程
 
-设置页面 → AI 模型配置 → 添加新提供商 → 4步向导：选择类型 → 填写配置 → 测试连接 → 完成
+设置页面 → AI 模型配置 → 添加新提供商 → 4步向导：选择类型 → 填写配置 → 测试连接 → 完成。启用任意 Provider 时自动禁用其他（互斥），始终保持仅一个活跃 Provider。
 
 支持 OpenAI / Anthropic / Google / DeepSeek / Ollama / OpenAI兼容 六种类型，无需改代码
 
@@ -324,7 +324,7 @@ AI 操作端点统一异常映射：`ProviderNotConfiguredError` → 503 / `Valu
 - ✅ 文档编辑器（Tiptap 富文本 + 工具栏 + 标签管理 + 右侧面板 AI/关联/版本 Tab + 自动保存）
 - ✅ AI 对话页面（对话列表 + 消息气泡 + 模型选择 + Enter 发送）
 - ✅ 知识图谱页面（react-force-graph-2d 力导向图 + 浮动工具栏/图例/筛选/节点详情）
-- ✅ 设置页面（AI Provider 配置卡片 + 4 步添加向导 + 测试连接）
+- ✅ 设置页面（AI Provider 配置 + 个人资料 + 密码安全 + 外观主题 4 个 Tab，其余 2 个占位。暗色模式适配。2026-06-15）
 - ✅ 标签页面（标签卡片网格 + 创建/编辑/删除 + 标签下文档列表）
 - ✅ 收藏/最近/分享给我的页面（复用 DocCard 组件）
 - ✅ **文档对话互通**：AIPanel 功能化 — 知识库页右侧 AI 面板可自由对话、快捷提示引用文档、与 AI 对话页对话互通（2026-06-12）
@@ -515,6 +515,17 @@ npx playwright test --headed         # 可视化浏览器
 - 前端收藏/最近接入真实数据：收藏页 `favorited=true` 筛选 + `is_favorited` 字段替代硬编码 + 最近页 `viewed_at` 时间
 - 后端测试 157 passed、16 skipped；前端测试 62 passed、2 skipped
 
+**2026-06-15 设置模块功能补全轮：**
+- 后端修复：`PUT /auth/me` 唯一性检查（用户名/邮箱冲突 → 409）+ preferences 浅合并 + `get_current_user` 增加 `is_active` 检查
+- 后端修复：`dependencies.py` 与 `auth.py` 的 `get_db` import 统一（修复双 session 导致改密码不生效的 Bug）
+- 后端修复：AI Provider 启用互斥——启用一个时自动禁用其他所有
+- 前端新增：ProfilePanel（修改用户名/邮箱/头像）+ SecurityPanel（修改密码）+ AppearancePanel（浅色/深色/跟随系统主题切换）
+- 前端新增：暗色模式——Ant Design `darkAlgorithm` + CSS 变量暗色覆盖 + `themeStore` Zustand 状态管理 + 全站硬编码颜色（~30 处）替换为 CSS 变量
+- 前端重构：Settings.tsx 提取 AIProviderPanel/PlaceholderPanel，路由壳化
+- authStore 增强：新增 `updateUser` / `changePassword` action
+- 后端测试 157 passed、16 skipped（零回归）；前端 TS 零编译错误
+- ⚠️ 设置模块后端测试待编写
+
 ## 待实现功能
 
 - **语义搜索**：需要安装 pgvector + embedding 生成管线 + 向量查询（`generate_embedding` 接口已就绪）
@@ -523,7 +534,7 @@ npx playwright test --headed         # 可视化浏览器
 - **分享与评论功能**：文档分享 Modal + 评论组件（前端 API 已就绪，UI 待补）
 - **密码复杂度校验**：`RegisterRequest` / `ChangePasswordRequest` 无校验（≥ 8 位 + 大小写 + 数字 + 特殊字符），待补 Pydantic validator
 - **用户名格式校验**：`RegisterRequest` 无校验（3-50 字符 + 字母数字下划线），待补 validator
-- **唯一冲突检查**：`PUT /me` 修改 username/email 时无唯一检查，冲突时 500 应改为 409
+- ✅ ~~唯一冲突检查~~：`PUT /me` 修改 username/email 时唯一检查 + 409 已实现（2026-06-15）
 - **refresh Token 轮转**：当前无 Token 轮转/黑名单机制，旧 refresh_token 在有效期内仍可使用
 - **其余模块后端测试**：ai/graph/collaboration/search/settings（参照 `tests/auth/` / `tests/tags/` 模式）
 - **其余模块前端测试**：AI对话/图谱等（参照 `tests/documents/` / `tests/tags/` / `tests/favorites/` 模式）

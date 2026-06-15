@@ -169,7 +169,7 @@ export default function KnowledgeBase() {
                 onClick={() => setViewMode('list')}
                 style={{
                   padding: '4px 8px', borderRadius: 4, fontSize: 12, cursor: 'pointer',
-                  border: 'none', background: viewMode === 'list' ? '#fff' : 'none',
+                  border: 'none', background: viewMode === 'list' ? 'var(--color-bg)' : 'none',
                   color: viewMode === 'list' ? 'var(--color-text-primary)' : 'var(--color-text-muted)',
                   boxShadow: viewMode === 'list' ? '0 1px 2px rgba(0,0,0,0.05)' : 'none',
                 }}
@@ -180,7 +180,7 @@ export default function KnowledgeBase() {
                 onClick={() => setViewMode('grid')}
                 style={{
                   padding: '4px 8px', borderRadius: 4, fontSize: 12, cursor: 'pointer',
-                  border: 'none', background: viewMode === 'grid' ? '#fff' : 'none',
+                  border: 'none', background: viewMode === 'grid' ? 'var(--color-bg)' : 'none',
                   color: viewMode === 'grid' ? 'var(--color-text-primary)' : 'var(--color-text-muted)',
                   boxShadow: viewMode === 'grid' ? '0 1px 2px rgba(0,0,0,0.05)' : 'none',
                 }}

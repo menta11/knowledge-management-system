@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { authApi } from '../api/auth';
 import { setTokens, clearTokens } from '../api/client';
-import type { User, LoginRequest, RegisterRequest } from '../types';
+import type { User, LoginRequest, RegisterRequest, UserUpdateRequest, ChangePasswordRequest } from '../types';
 
 interface AuthState {
   user: User | null;
@@ -12,6 +12,8 @@ interface AuthState {
   register: (data: RegisterRequest) => Promise<void>;
   logout: () => void;
   loadUser: () => Promise<void>;
+  updateUser: (data: UserUpdateRequest) => Promise<void>;
+  changePassword: (data: ChangePasswordRequest) => Promise<void>;
 }
 
 export const useAuthStore = create<AuthState>((set) => ({
@@ -63,5 +65,14 @@ export const useAuthStore = create<AuthState>((set) => ({
       clearTokens();
       set({ user: null, isAuthenticated: false });
     }
+  },
+
+  updateUser: async (data) => {
+    const user = await authApi.updateMe(data);
+    set({ user });
+  },
+
+  changePassword: async (data) => {
+    await authApi.changePassword(data);
   },
 }));

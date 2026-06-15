@@ -19,7 +19,7 @@ export default function TopBar({ title, searchPlaceholder, searchValue, onSearch
       alignItems: 'center',
       gap: 16,
       borderBottom: '1px solid var(--color-border)',
-      background: '#fff',
+      background: 'var(--color-bg)',
       flexShrink: 0,
     }}>
       {title && (

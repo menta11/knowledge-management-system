@@ -222,7 +222,7 @@ export default function AIPanel() {
                 <div style={{
                   maxWidth: '80%', padding: '8px 12px', borderRadius: 10,
                   fontSize: 12, lineHeight: 1.6,
-                  background: msg.role === 'user' ? 'var(--color-primary)' : '#f3f4f6',
+                  background: msg.role === 'user' ? 'var(--color-primary)' : 'var(--color-bg-hover)',
                   color: msg.role === 'user' ? '#fff' : 'var(--color-text-primary)',
                   wordBreak: 'break-word',
                   whiteSpace: 'pre-wrap',
@@ -271,7 +271,7 @@ export default function AIPanel() {
                 <Avatar size={28} icon={<RobotOutlined />} style={{ background: '#eff6ff', color: 'var(--color-primary)' }} />
                 <div style={{
                   padding: '8px 12px', borderRadius: 10,
-                  background: '#f3f4f6', fontSize: 12, color: 'var(--color-text-muted)',
+                  background: 'var(--color-bg-hover)', fontSize: 12, color: 'var(--color-text-muted)',
                 }}>
                   AI 正在思考...
                 </div>

@@ -44,6 +44,17 @@ async def create_provider(db: AsyncSession, data: dict) -> dict:
 
 
 async def update_provider(db: AsyncSession, provider: AIProvider, data: dict) -> dict:
+    # 互斥：启用一个 Provider 时，自动禁用所有其他
+    if data.get("is_enabled") is True:
+        result = await db.execute(
+            select(AIProvider).where(
+                AIProvider.is_enabled == True,   # noqa: E712
+                AIProvider.id != provider.id,
+            )
+        )
+        for other in result.scalars().all():
+            other.is_enabled = False
+
     for key, value in data.items():
         if value is not None:
             setattr(provider, key, value)
