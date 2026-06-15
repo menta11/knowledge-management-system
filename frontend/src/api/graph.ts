@@ -25,4 +25,8 @@ export const graphApi = {
   stats(): Promise<GraphStats> {
     return apiClient.get('/graph/stats').then((res) => res.data);
   },
+
+  autoRelate(): Promise<{ created: number; skipped: number }> {
+    return apiClient.post('/graph/auto-relate').then((res) => res.data);
+  },
 };

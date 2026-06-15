@@ -311,6 +311,7 @@ AI 操作端点统一异常映射：`ProviderNotConfiguredError` → 503 / `Valu
 - ✅ Chat/Embedding 模型分离（is_chat_enabled / is_embedding_enabled，设置页两个子区）
 - ✅ 图谱模块权限修复（get_node_network 所有权检查 + 边操作权限验证）
 - ✅ 图谱前端修复（孤立节点显示 + 标题替代UUID + 全屏/导出/手动关联/编辑关联）
+- ✅ 知识图谱 AI 自动关联（Embedding 余弦相似度 + LLM 推断关系类型）
 - ⚠️ Redis 已配置但未使用
 - ✅ 文档导入（POST /documents/import + 7 种格式解析器注册表 + 自动 AI 打标签，2026-06-10）
 - ✅ 文档列表标签筛选（GET /documents?tag=xxx + join document_tags，2026-06-10）
@@ -554,10 +555,10 @@ npx playwright test --headed         # 可视化浏览器
 - 图谱前端修复：孤立节点显示 + 标题替代UUID + 全屏/导出/手动关联/编辑关联
 - 重复边改为三重唯一（source+target+relation_type）
 - 硅基流动接入（BAAI/bge-m3，1024维） + 回填脚本
+- 知识图谱 AI 自动关联（POST /graph/auto-relate + 前端「AI 发现关联」按钮）
 
 ## 待实现功能
 
-- **知识图谱自动关联**：利用 embedding 余弦相似度 + LLM 自动建议/创建文档关联边
 - **SSE 流式对话**：`chat_stream` 接口已就绪，需新增 SSE 端点 + 前端 EventSource 接收
 - **Redis 缓存集成**
 - **分享与评论功能**：文档分享 Modal + 评论组件（前端 API 已就绪，UI 待补）

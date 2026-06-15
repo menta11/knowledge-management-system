@@ -113,3 +113,12 @@ async def get_stats(
     db: AsyncSession = Depends(get_db),
 ):
     return await graph_service.get_stats(db, current_user.id)
+
+
+@router.post("/auto-relate")
+async def auto_relate(
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """AI 自动发现文档关联——基于 Embedding 余弦相似度 + LLM 推断关系类型。"""
+    return await graph_service.auto_relate_documents(db, current_user.id)

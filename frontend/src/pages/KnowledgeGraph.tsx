@@ -4,7 +4,7 @@ import { Button, App, Checkbox, Card, Dropdown, Empty, Spin } from 'antd';
 import {
   ZoomInOutlined, ZoomOutOutlined, FullscreenOutlined,
   LockOutlined, UnlockOutlined, ExportOutlined,
-  PlusOutlined,
+  PlusOutlined, ThunderboltOutlined,
 } from '@ant-design/icons';
 import ForceGraph2D from 'react-force-graph-2d';
 import { graphApi } from '../api/graph';
@@ -137,6 +137,25 @@ export default function KnowledgeGraph() {
     );
   }, [selectedNodeId, graphData]);
 
+  const [autoRelateLoading, setAutoRelateLoading] = useState(false);
+
+  const handleAutoRelate = useCallback(async () => {
+    setAutoRelateLoading(true);
+    try {
+      const result = await graphApi.autoRelate();
+      if (result.created > 0) {
+        messageApi.success(`AI 发现 ${result.created} 条关联，跳过 ${result.skipped} 条已存在`);
+        refreshGraph();
+      } else {
+        messageApi.info('未发现新的文档关联');
+      }
+    } catch {
+      messageApi.error('AI 发现关联失败');
+    } finally {
+      setAutoRelateLoading(false);
+    }
+  }, [messageApi, refreshGraph]);
+
   const handleZoom = useCallback((factor: number) => {
     const fg = fgRef.current;
     if (!fg) return;
@@ -216,6 +235,16 @@ export default function KnowledgeGraph() {
             onClick={() => setCreateModalOpen(true)}
           >
             手动关联
+          </Button>
+          <Button
+            size="small"
+            type="primary"
+            icon={<ThunderboltOutlined />}
+            style={{ borderRadius: 8, background: '#8b5cf6', borderColor: '#8b5cf6' }}
+            onClick={handleAutoRelate}
+            loading={autoRelateLoading}
+          >
+            AI 发现关联
           </Button>
         </div>
       </div>
