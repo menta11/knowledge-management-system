@@ -90,6 +90,7 @@ async def send_message(
     try:
         return await ai_service.send_message(
             db, conv_id, data.content,
+            user_id=current_user.id,
             document_id=data.document_id,
         )
     except Exception as e:
@@ -103,7 +104,7 @@ async def summarize_document(
     db: AsyncSession = Depends(get_db),
 ):
     try:
-        return await ai_service.summarize_document(db, data.document_id)
+        return await ai_service.summarize_document(db, data.document_id, current_user.id)
     except Exception as e:
         _handle_ai_error(e)
 
@@ -115,7 +116,7 @@ async def generate_tags(
     db: AsyncSession = Depends(get_db),
 ):
     try:
-        return await ai_service.generate_tags(db, data.document_id)
+        return await ai_service.generate_tags(db, data.document_id, current_user.id)
     except Exception as e:
         _handle_ai_error(e)
 
@@ -127,7 +128,7 @@ async def compare_documents(
     db: AsyncSession = Depends(get_db),
 ):
     try:
-        return await ai_service.compare_documents(db, data.document_id_a, data.document_id_b)
+        return await ai_service.compare_documents(db, data.document_id_a, data.document_id_b, current_user.id)
     except Exception as e:
         _handle_ai_error(e)
 
@@ -139,7 +140,7 @@ async def find_related(
     db: AsyncSession = Depends(get_db),
 ):
     try:
-        return await ai_service.find_related(db, data.document_id)
+        return await ai_service.find_related(db, data.document_id, current_user.id)
     except Exception as e:
         _handle_ai_error(e)
 
@@ -151,7 +152,7 @@ async def ask_document(
     db: AsyncSession = Depends(get_db),
 ):
     try:
-        return await ai_service.ask_about_document(db, data.document_id, data.question)
+        return await ai_service.ask_about_document(db, data.document_id, data.question, current_user.id)
     except Exception as e:
         _handle_ai_error(e)
 

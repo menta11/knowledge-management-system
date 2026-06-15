@@ -1,4 +1,4 @@
-"""标签模块测试 — 23 个用例（21 可执行 + 2 skip）
+"""标签模块测试 — 26 个用例（23 可执行 + 3 skip）
 
 测试文档：backend/tests/tags/03-标签模块.md
 """
@@ -15,7 +15,7 @@ from httpx import AsyncClient
 
 
 class TestListTags:
-    """TC-TAG-001, 002, 023"""
+    """TC-TAG-001, 002, 023, 025"""
 
     async def test_list_tags_success(
         self, client: AsyncClient, auth_headers: dict, tag_with_docs: dict
@@ -47,6 +47,38 @@ class TestListTags:
         resp = await client.get("/api/v1/tags")
         assert resp.status_code == 403
 
+    async def test_list_tags_user_isolation(
+        self, client: AsyncClient, auth_headers: dict, second_user: dict
+    ):
+        """TC-TAG-025: 标签列表 — 跨用户隔离（不返回他人标签） — P0"""
+        # auth_headers 创建标签
+        resp = await client.post("/api/v1/tags", json={
+            "name": "我的标签", "color": "#3b82f6",
+        }, headers=auth_headers)
+        assert resp.status_code == 201
+        my_tag_id = resp.json()["id"]
+
+        # second_user 创建标签
+        resp2 = await client.post("/api/v1/tags", json={
+            "name": "别人的标签", "color": "#ea580c",
+        }, headers=second_user["headers"])
+        assert resp2.status_code == 201
+        other_tag_id = resp2.json()["id"]
+
+        # auth_headers 的列表应包含自己的标签，不包含 second_user 的
+        list_resp = await client.get("/api/v1/tags", headers=auth_headers)
+        assert list_resp.status_code == 200
+        tag_ids = {t["id"] for t in list_resp.json()}
+        assert my_tag_id in tag_ids
+        assert other_tag_id not in tag_ids, "不应包含 second_user 的标签"
+
+        # second_user 的列表应包含自己的标签，不包含 auth_headers 的
+        list_resp2 = await client.get("/api/v1/tags", headers=second_user["headers"])
+        assert list_resp2.status_code == 200
+        tag_ids2 = {t["id"] for t in list_resp2.json()}
+        assert other_tag_id in tag_ids2
+        assert my_tag_id not in tag_ids2, "不应包含 auth_headers 的标签"
+
 
 # ══════════════════════════════════════════════════════════════════════
 # 3. 创建标签（POST /api/v1/tags）
@@ -54,7 +86,7 @@ class TestListTags:
 
 
 class TestCreateTag:
-    """TC-TAG-003, 004, 005, 006"""
+    """TC-TAG-003, 004, 005, 006, 026"""
 
     async def test_create_tag_success(self, client: AsyncClient, auth_headers: dict):
         """TC-TAG-003: 创建标签成功（完整字段） — P0"""
@@ -87,7 +119,7 @@ class TestCreateTag:
     async def test_create_tag_duplicate_name(
         self, client: AsyncClient, auth_headers: dict, sample_tag: dict
     ):
-        """TC-TAG-005: 创建标签 — 名称已存在 → 400 — P1"""
+        """TC-TAG-005: 创建标签 — 同用户名已存在 → 400 — P1"""
         resp = await client.post("/api/v1/tags", json={
             "name": sample_tag["name"],  # "Python"
             "color": "#000000",
@@ -118,6 +150,20 @@ class TestCreateTag:
         }, headers=auth_headers)
         assert resp.status_code == 422
 
+    async def test_create_tag_same_name_different_user(
+        self, client: AsyncClient, auth_headers: dict, second_user: dict, sample_tag: dict
+    ):
+        """TC-TAG-026: 不同用户可创建同名标签 — P0"""
+        # auth_headers 已有 "Python" 标签（sample_tag）
+        # second_user 也创建 "Python" 标签 → 应成功
+        resp = await client.post("/api/v1/tags", json={
+            "name": sample_tag["name"],  # "Python"
+            "color": "#ea580c",
+        }, headers=second_user["headers"])
+        assert resp.status_code == 201
+        assert resp.json()["name"] == sample_tag["name"]
+        assert resp.json()["id"] != sample_tag["id"]
+
 
 # ══════════════════════════════════════════════════════════════════════
 # 4. 更新标签（PUT /api/v1/tags/{id}）
@@ -125,7 +171,7 @@ class TestCreateTag:
 
 
 class TestUpdateTag:
-    """TC-TAG-007, 008, 009, 010(skip), 011"""
+    """TC-TAG-007, 008, 009, 010(skip), 011, 027"""
 
     async def test_update_tag_success(
         self, client: AsyncClient, auth_headers: dict, sample_tag: dict
@@ -199,6 +245,23 @@ class TestUpdateTag:
         assert resp.status_code == 404
         assert "not found" in resp.json()["detail"].lower()
 
+    async def test_update_tag_wrong_owner(
+        self, client: AsyncClient, auth_headers: dict, second_user: dict
+    ):
+        """TC-TAG-027: 更新他人的标签 → 404 — P0"""
+        # second_user 创建标签
+        resp = await client.post("/api/v1/tags", json={
+            "name": "别人的标签", "color": "#ea580c",
+        }, headers=second_user["headers"])
+        assert resp.status_code == 201
+        other_tag_id = resp.json()["id"]
+
+        # auth_headers 尝试修改 second_user 的标签
+        resp2 = await client.put(f"/api/v1/tags/{other_tag_id}", json={
+            "name": "被我改了",
+        }, headers=auth_headers)
+        assert resp2.status_code == 404
+
 
 # ══════════════════════════════════════════════════════════════════════
 # 5. 删除标签（DELETE /api/v1/tags/{id}）
@@ -206,7 +269,7 @@ class TestUpdateTag:
 
 
 class TestDeleteTag:
-    """TC-TAG-012, 013, 014"""
+    """TC-TAG-012, 013, 014, 028"""
 
     async def test_delete_tag_success(
         self, client: AsyncClient, auth_headers: dict, tag_with_docs: dict
@@ -250,6 +313,23 @@ class TestDeleteTag:
         assert resp.status_code == 404
         assert "not found" in resp.json()["detail"].lower()
 
+    async def test_delete_tag_wrong_owner(
+        self, client: AsyncClient, auth_headers: dict, second_user: dict
+    ):
+        """TC-TAG-028: 删除他人的标签 → 404 — P0"""
+        # second_user 创建标签
+        resp = await client.post("/api/v1/tags", json={
+            "name": "别人的标签2", "color": "#ea580c",
+        }, headers=second_user["headers"])
+        assert resp.status_code == 201
+        other_tag_id = resp.json()["id"]
+
+        # auth_headers 尝试删除 second_user 的标签
+        resp2 = await client.delete(
+            f"/api/v1/tags/{other_tag_id}", headers=auth_headers
+        )
+        assert resp2.status_code == 404
+
 
 # ══════════════════════════════════════════════════════════════════════
 # 6. 标签下的文档列表（GET /api/v1/tags/{id}/documents）
@@ -257,7 +337,7 @@ class TestDeleteTag:
 
 
 class TestGetDocumentsByTag:
-    """TC-TAG-015, 016, 017, 018"""
+    """TC-TAG-015, 016, 017, 018, 024"""
 
     async def test_get_documents_by_tag(
         self, client: AsyncClient, auth_headers: dict, tag_with_docs: dict
@@ -320,6 +400,51 @@ class TestGetDocumentsByTag:
         )
         assert resp.status_code == 404
         assert "not found" in resp.json()["detail"].lower()
+
+    async def test_get_documents_by_tag_user_isolation(
+        self, client: AsyncClient, auth_headers: dict,
+        second_user: dict, tag_with_docs: dict
+    ):
+        """TC-TAG-024: 标签下文档列表 — 跨用户隔离（不返回他人文档） — P0"""
+        tag = tag_with_docs["tag"]
+
+        # second_user 创建文档并关联同一标签
+        doc_resp = await client.post("/api/v1/documents", json={
+            "title": "second_user 的文档",
+            "content": "这是 second_user 创建的文档内容。",
+            "content_type": "note",
+        }, headers=second_user["headers"])
+        assert doc_resp.status_code == 201
+        second_doc_id = doc_resp.json()["id"]
+
+        # second_user 关联标签（可以关联 auth_headers 的标签，因为 add_tag_to_document 不检查 tag 所有权）
+        assign_resp = await client.post(
+            f"/api/v1/documents/{second_doc_id}/tags",
+            json={"tag_id": tag["id"]},
+            headers=second_user["headers"],
+        )
+        assert assign_resp.status_code == 200
+
+        # auth_headers 用户查询标签文档 → 只应看到自己的 3 篇
+        resp = await client.get(
+            f"/api/v1/tags/{tag['id']}/documents", headers=auth_headers
+        )
+        assert resp.status_code == 200
+        body = resp.json()
+        assert body["total"] == 3
+        doc_ids = {d["id"] for d in body["items"]}
+        assert second_doc_id not in doc_ids, "不应该包含 second_user 的文档"
+        for expected_id in tag_with_docs["doc_ids"]:
+            assert expected_id in doc_ids
+
+        # second_user 查询标签文档 → 只应看到自己的 1 篇
+        resp2 = await client.get(
+            f"/api/v1/tags/{tag['id']}/documents", headers=second_user["headers"]
+        )
+        assert resp2.status_code == 200
+        body2 = resp2.json()
+        assert body2["total"] == 1
+        assert body2["items"][0]["id"] == second_doc_id
 
 
 # ══════════════════════════════════════════════════════════════════════

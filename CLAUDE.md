@@ -163,7 +163,7 @@ knowledge-management-system/
 | `users` | 用户信息与认证 | id, username(UQ), email(UQ), hashed_password, avatar_url, is_active, **preferences(JSONB)** |
 | `documents` | 文档核心表 | id, owner_id(FK→users), title, content(TEXT), content_type(ENUM), summary, parent_id(FK→self), is_public, version |
 | `document_versions` | 文档版本历史 | id, document_id(FK), version_number, title, content, change_summary, created_by(FK→users) |
-| `tags` | 标签（动态，AI生成） | id, name(UQ), color, description, usage_count |
+| `tags` | 标签（用户隔离，AI生成） | id, name, owner_id(FK→users), color, description, usage_count; `(name, owner_id)` 复合唯一 |
 | `document_tags` | 文档-标签关联（多对多） | document_id(FK), tag_id(FK) |
 | `favorites` | 用户收藏（多对多） | user_id(FK), document_id(FK) |
 | `knowledge_edges` | 知识图谱边 | id, source_id(FK→docs), target_id(FK→docs), relation_type(ENUM), weight, description |
@@ -187,6 +187,7 @@ knowledge-management-system/
 ### 设计要点
 
 - 标签为 VARCHAR 动态字符串，由 AI 分析文档后自动生成，非 ENUM
+- 标签用户隔离：`tags.owner_id` + `(name, owner_id)` 复合唯一约束，不同用户可有同名标签
 - documents.parent_id 自引用实现树状目录
 - documents.embedding 使用 pgvector 支持语义搜索（暂未安装）
 - knowledge_edges 加权有向图实现知识关联
@@ -515,6 +516,17 @@ npx playwright test --headed         # 可视化浏览器
 - 前端收藏/最近接入真实数据：收藏页 `favorited=true` 筛选 + `is_favorited` 字段替代硬编码 + 最近页 `viewed_at` 时间
 - 后端测试 157 passed、16 skipped；前端测试 62 passed、2 skipped
 
+**2026-06-15 标签用户隔离修复：**
+- 安全修复：标签从全局共享改为用户隔离。`tags` 表加 `owner_id` FK + `(name, owner_id)` 复合唯一约束
+- `GET /tags` → 只返回当前用户的标签；`PUT/DELETE /tags/{id}` → 校验所有权
+- `GET /documents/{doc_id}` → 加所有权校验（之前遗漏）
+- 6 个 AI 操作端点（summarize/tags/compare/relate/ask/send_message）→ 加文档所有权校验
+- `generate_tags` → 限定当前用户标签范围 + 创建标签带 `owner_id`
+- `import_service` → `generate_tags` 传入 `owner_id`
+- `document_service.list_documents` tag 筛选 → 加 `Tag.owner_id` 条件
+- 新增 Alembic 迁移 `e8f9a0b1c2d3_add_owner_id_to_tags`
+- 标签模块测试 30 用例（27 passed + 3 skip），新增 5 个跨用户隔离测试（TC-TAG-024~028）
+
 ## 待实现功能
 
 - **语义搜索**：需要安装 pgvector + embedding 生成管线 + 向量查询（`generate_embedding` 接口已就绪）
@@ -535,4 +547,4 @@ npx playwright test --headed         # 可视化浏览器
 
 ---
 
-> 此文件随开发进度同步更新，最后更新：2026-06-12 收藏模块修复 + AI 测试轮（后端 157 passed + 前端 ~76 passed）
+> 此文件随开发进度同步更新，最后更新：2026-06-15 标签用户隔离修复（后端 30 用例标签模块 + 6 个端点安全加固）

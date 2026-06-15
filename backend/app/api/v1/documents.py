@@ -176,9 +176,9 @@ async def get_doc(
     db: AsyncSession = Depends(get_db),
 ):
     doc = await document_service.get_document(db, doc_id)
-    if not doc:
+    if not doc or doc.owner_id != current_user.id:
         raise HTTPException(status_code=404, detail="Document not found")
-    # 记录浏览（不影响响应）
+    # 记录浏览（仅在用户是文档所有者时）
     await document_service.record_view(db, current_user.id, doc_id)
     # 读取浏览时间，写入临时属性
     view = await db.get(DocumentView, (current_user.id, doc_id))

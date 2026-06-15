@@ -8,16 +8,20 @@ from app.models.document import Document, DocumentTag
 from app.models.tag import Tag
 
 
-async def list_tags(db: AsyncSession) -> list[Tag]:
-    result = await db.execute(select(Tag).order_by(Tag.usage_count.desc()))
+async def list_tags(db: AsyncSession, user_id: uuid.UUID) -> list[Tag]:
+    result = await db.execute(
+        select(Tag).where(Tag.owner_id == user_id).order_by(Tag.usage_count.desc())
+    )
     return result.scalars().all()
 
 
-async def create_tag(db: AsyncSession, data: dict) -> Tag:
-    existing = await db.execute(select(Tag).where(Tag.name == data["name"]))
+async def create_tag(db: AsyncSession, data: dict, user_id: uuid.UUID) -> Tag:
+    existing = await db.execute(
+        select(Tag).where(Tag.name == data["name"], Tag.owner_id == user_id)
+    )
     if existing.scalar_one_or_none():
         raise ValueError("Tag with this name already exists")
-    tag = Tag(**data)
+    tag = Tag(**data, owner_id=user_id)
     db.add(tag)
     await db.commit()
     await db.refresh(tag)
@@ -41,6 +45,7 @@ async def delete_tag(db: AsyncSession, tag: Tag) -> None:
 async def get_documents_by_tag(
     db: AsyncSession,
     tag_id: uuid.UUID,
+    user_id: uuid.UUID,
     page: int = 1,
     page_size: int = 20,
 ) -> tuple[list[Document], int]:
@@ -48,6 +53,7 @@ async def get_documents_by_tag(
         select(Document)
         .join(DocumentTag, Document.id == DocumentTag.document_id)
         .where(DocumentTag.tag_id == tag_id)
+        .where(Document.owner_id == user_id)
     )
     count_q = select(func.count()).select_from(query.subquery())
     total = (await db.execute(count_q)).scalar() or 0

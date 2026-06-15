@@ -20,7 +20,7 @@ async def list_tags(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    return await tag_service.list_tags(db)
+    return await tag_service.list_tags(db, current_user.id)
 
 
 @router.post("", response_model=TagResponse, status_code=status.HTTP_201_CREATED)
@@ -30,7 +30,7 @@ async def create_tag(
     db: AsyncSession = Depends(get_db),
 ):
     try:
-        return await tag_service.create_tag(db, data.model_dump())
+        return await tag_service.create_tag(db, data.model_dump(), current_user.id)
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
 
@@ -44,7 +44,7 @@ async def update_tag(
 ):
     result = await db.execute(select(Tag).where(Tag.id == tag_id))
     tag = result.scalar_one_or_none()
-    if not tag:
+    if not tag or tag.owner_id != current_user.id:
         raise HTTPException(status_code=404, detail="Tag not found")
     return await tag_service.update_tag(db, tag, data.model_dump(exclude_unset=True))
 
@@ -57,7 +57,7 @@ async def delete_tag(
 ):
     result = await db.execute(select(Tag).where(Tag.id == tag_id))
     tag = result.scalar_one_or_none()
-    if not tag:
+    if not tag or tag.owner_id != current_user.id:
         raise HTTPException(status_code=404, detail="Tag not found")
     await tag_service.delete_tag(db, tag)
 
@@ -73,5 +73,5 @@ async def get_documents_by_tag(
     result = await db.execute(select(Tag).where(Tag.id == tag_id))
     if not result.scalar_one_or_none():
         raise HTTPException(status_code=404, detail="Tag not found")
-    docs, total = await tag_service.get_documents_by_tag(db, tag_id, page, page_size)
+    docs, total = await tag_service.get_documents_by_tag(db, tag_id, current_user.id, page, page_size)
     return DocumentListResponse(total=total, items=docs, page=page, page_size=page_size)
