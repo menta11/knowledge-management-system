@@ -34,6 +34,7 @@ export default function AddProviderModal({ open, onClose, onCreated }: AddProvid
     api_key: '',
     base_url: '',
     default_model: '',
+    default_embedding_model: '',
     temperature: 0.7,
     max_tokens: 16384,
   });
@@ -41,7 +42,7 @@ export default function AddProviderModal({ open, onClose, onCreated }: AddProvid
   const handleReset = () => {
     setStep(0);
     setProviderType('');
-    setForm({ name: '', api_key: '', base_url: '', default_model: '', temperature: 0.7, max_tokens: 16384 });
+    setForm({ name: '', api_key: '', base_url: '', default_model: '', default_embedding_model: '', temperature: 0.7, max_tokens: 16384 });
     setTestResult(null);
     setCreatedProviderId(null);
   };
@@ -66,6 +67,7 @@ export default function AddProviderModal({ open, onClose, onCreated }: AddProvid
         api_key: form.api_key || undefined,
         base_url: form.base_url || undefined,
         default_model: form.default_model || undefined,
+        default_embedding_model: form.default_embedding_model || undefined,
         temperature: form.temperature,
         max_tokens: form.max_tokens,
       };
@@ -214,11 +216,19 @@ export default function AddProviderModal({ open, onClose, onCreated }: AddProvid
           </div>
           <div style={{ display: 'flex', gap: 12 }}>
             <div style={{ flex: 1 }}>
-              <label style={{ fontSize: 12, fontWeight: 500, marginBottom: 4, display: 'block' }}>默认模型</label>
+              <label style={{ fontSize: 12, fontWeight: 500, marginBottom: 4, display: 'block' }}>Chat 模型</label>
               <Input
                 value={form.default_model}
                 onChange={(e) => setForm((prev) => ({ ...prev, default_model: e.target.value }))}
                 placeholder="gpt-5.5"
+              />
+            </div>
+            <div style={{ flex: 1 }}>
+              <label style={{ fontSize: 12, fontWeight: 500, marginBottom: 4, display: 'block' }}>Embedding 模型</label>
+              <Input
+                value={form.default_embedding_model}
+                onChange={(e) => setForm((prev) => ({ ...prev, default_embedding_model: e.target.value }))}
+                placeholder="text-embedding-3-small"
               />
             </div>
             <div style={{ width: 120 }}>

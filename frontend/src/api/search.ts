@@ -6,7 +6,7 @@ export const searchApi = {
     return apiClient.get('/search', { params: { q: query, ...params } }).then((res) => res.data);
   },
 
-  semantic(data: SemanticSearchRequest): Promise<SearchResult> {
+  semantic(data: SemanticSearchRequest): Promise<Document[]> {
     return apiClient.post('/search/semantic', data).then((res) => res.data);
   },
 

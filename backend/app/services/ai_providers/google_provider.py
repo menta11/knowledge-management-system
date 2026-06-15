@@ -20,12 +20,12 @@ class GoogleProvider(OpenAICompatibleProvider):
         # 覆盖默认模型为 Gemini
         if not self.default_model or self.default_model == "gpt-4o":
             self.default_model = GOOGLE_DEFAULT_MODEL
+        # 覆盖默认 embedding 模型为 Google 的 text-embedding-004
+        if not self.default_embedding_model:
+            self.default_embedding_model = GOOGLE_DEFAULT_EMBEDDING_MODEL
 
     async def generate_embedding(self, text: str) -> list[float]:
-        embedding_model = self.extra_config.get(
-            "embedding_model",
-            GOOGLE_DEFAULT_EMBEDDING_MODEL,
-        )
+        embedding_model = self.default_embedding_model or GOOGLE_DEFAULT_EMBEDDING_MODEL
         try:
             response = await self.client.embeddings.create(
                 model=embedding_model,

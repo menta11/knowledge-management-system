@@ -10,6 +10,7 @@ class ProviderCreate(BaseModel):
     api_key: str | None = None
     base_url: str | None = None
     default_model: str | None = None
+    default_embedding_model: str | None = None
     temperature: float | None = None
     max_tokens: int | None = None
 
@@ -19,7 +20,10 @@ class ProviderUpdate(BaseModel):
     api_key: str | None = None
     base_url: str | None = None
     is_enabled: bool | None = None
+    is_chat_enabled: bool | None = None
+    is_embedding_enabled: bool | None = None
     default_model: str | None = None
+    default_embedding_model: str | None = None
     temperature: float | None = None
     max_tokens: int | None = None
 
@@ -30,8 +34,10 @@ class ProviderResponse(BaseModel):
     provider_type: str
     api_key_masked: str | None = None
     base_url: str | None = None
-    is_enabled: bool
+    is_chat_enabled: bool
+    is_embedding_enabled: bool
     default_model: str | None = None
+    default_embedding_model: str | None = None
     temperature: float | None = None
     max_tokens: int | None = None
     created_at: datetime | None = None

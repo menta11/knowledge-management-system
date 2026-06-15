@@ -18,6 +18,7 @@ class BaseAIProvider(ABC):
         max_tokens: int | None,
         provider_type: str,
         extra_config: dict,
+        default_embedding_model: str | None = None,
     ):
         self.api_key = api_key
         self.base_url = base_url
@@ -26,6 +27,7 @@ class BaseAIProvider(ABC):
         self.max_tokens = max_tokens if max_tokens is not None else 16384
         self.provider_type = provider_type
         self.extra_config = extra_config or {}
+        self.default_embedding_model = default_embedding_model
 
     @abstractmethod
     async def chat(self, messages: list[dict], **kwargs) -> tuple[str, int]:

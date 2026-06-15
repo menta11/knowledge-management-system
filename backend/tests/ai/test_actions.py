@@ -100,8 +100,11 @@ class TestGenerateTags:
         db_session: AsyncSession,
     ):
         """TC-AI-018 生成标签 — LLM 返回已有标签，复用而非重复创建"""
+        me = await client.get("/api/v1/auth/me", headers=auth_headers)
+        user_id = me.json()["id"]
+
         # 预先创建 "Python" 标签
-        existing_tag = Tag(name="Python", usage_count=2)
+        existing_tag = Tag(name="Python", usage_count=2, owner_id=user_id)
         db_session.add(existing_tag)
         await db_session.flush()
 

@@ -30,7 +30,13 @@ async def get_full_graph(db: AsyncSession, user_id: uuid.UUID) -> GraphData:
     )
 
 
-async def get_node_network(db: AsyncSession, doc_id: uuid.UUID) -> GraphData:
+async def get_node_network(db: AsyncSession, doc_id: uuid.UUID, user_id: uuid.UUID) -> GraphData:
+    # Verify ownership of the target document
+    doc_result = await db.execute(select(Document).where(Document.id == doc_id))
+    doc = doc_result.scalar_one_or_none()
+    if not doc or doc.owner_id != user_id:
+        raise ValueError("文档不存在或无权访问")
+
     edges_result = await db.execute(
         select(KnowledgeEdge).where(
             (KnowledgeEdge.source_id == doc_id) | (KnowledgeEdge.target_id == doc_id)
@@ -61,10 +67,11 @@ async def create_edge(db: AsyncSession, data: dict) -> KnowledgeEdge:
         select(KnowledgeEdge).where(
             KnowledgeEdge.source_id == data["source_id"],
             KnowledgeEdge.target_id == data["target_id"],
+            KnowledgeEdge.relation_type == data["relation_type"],
         )
     )
     if existing.scalar_one_or_none():
-        raise ValueError("Edge between these documents already exists")
+        raise ValueError("同样关系类型的边已存在于这两个文档之间")
     edge = KnowledgeEdge(**data)
     db.add(edge)
     await db.commit()

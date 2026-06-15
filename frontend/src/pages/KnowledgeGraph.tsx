@@ -1,6 +1,6 @@
 import { useEffect, useState, useCallback, useRef, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Button, App, Checkbox, Card, Empty, Spin } from 'antd';
+import { Button, App, Checkbox, Card, Dropdown, Empty, Spin } from 'antd';
 import {
   ZoomInOutlined, ZoomOutOutlined, FullscreenOutlined,
   LockOutlined, UnlockOutlined, ExportOutlined,
@@ -9,6 +9,8 @@ import {
 import ForceGraph2D from 'react-force-graph-2d';
 import { graphApi } from '../api/graph';
 import type { GraphData, GraphStats, KnowledgeEdge } from '../types';
+import CreateEdgeModal from '../components/graph/CreateEdgeModal';
+import ManageEdgesModal from '../components/graph/ManageEdgesModal';
 
 // 关系类型配置
 const RELATION_CONFIG: Record<string, { label: string; color: string; dash?: number[] }> = {
@@ -53,7 +55,20 @@ export default function KnowledgeGraph() {
     return filters;
   });
 
+  const [createModalOpen, setCreateModalOpen] = useState(false);
+  const [manageModalOpen, setManageModalOpen] = useState(false);
+
+  const refreshGraph = useCallback(() => {
+    Promise.all([graphApi.getFullGraph(), graphApi.stats()])
+      .then(([data, statsData]) => {
+        setGraphData(data);
+        setStats(statsData);
+      })
+      .catch(() => messageApi.error('刷新图谱数据失败'));
+  }, [messageApi]);
+
   const fgRef = useRef<any>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
 
   // 加载图数据
   useEffect(() => {
@@ -70,32 +85,24 @@ export default function KnowledgeGraph() {
   const fgData = useMemo(() => {
     if (!graphData) return { nodes: [], links: [] };
 
+    // 从后端返回的 nodes 开始（含所有文档，包括孤立文档）
     const nodeMap = new Map<string, GraphNode>();
-    // 从边中提取节点
+    graphData.nodes.forEach((node, index) => {
+      nodeMap.set(node.id, {
+        id: node.id,
+        name: node.title || node.id.slice(0, 8),
+        val: 1,
+        color: NODE_COLORS[index % NODE_COLORS.length],
+        docId: node.id,
+      });
+    });
+
+    // 叠加边的节点权重（边越多节点越大）
     graphData.edges.forEach((edge: KnowledgeEdge) => {
-      if (!nodeMap.has(edge.source_id)) {
-        nodeMap.set(edge.source_id, {
-          id: edge.source_id,
-          name: edge.source_id.slice(0, 8),
-          val: 1,
-          color: NODE_COLORS[nodeMap.size % NODE_COLORS.length],
-          docId: edge.source_id,
-        });
-      }
-      if (!nodeMap.has(edge.target_id)) {
-        nodeMap.set(edge.target_id, {
-          id: edge.target_id,
-          name: edge.target_id.slice(0, 8),
-          val: 1,
-          color: NODE_COLORS[nodeMap.size % NODE_COLORS.length],
-          docId: edge.target_id,
-        });
-      }
-      // 增加节点权重
-      const src = nodeMap.get(edge.source_id)!;
-      const tgt = nodeMap.get(edge.target_id)!;
-      src.val += 1;
-      tgt.val += 1;
+      const src = nodeMap.get(edge.source_id);
+      const tgt = nodeMap.get(edge.target_id);
+      if (src) src.val += 1;
+      if (tgt) tgt.val += 1;
     });
 
     const nodes = Array.from(nodeMap.values());
@@ -115,6 +122,12 @@ export default function KnowledgeGraph() {
 
     return { nodes, links };
   }, [graphData, relationFilters]);
+
+  // 选中节点的文档数据（用于详情卡片标题）
+  const selectedNodeData = useMemo(() => {
+    if (!selectedNodeId || !graphData) return null;
+    return graphData.nodes.find((n) => n.id === selectedNodeId) || null;
+  }, [selectedNodeId, graphData]);
 
   // 获取选中节点的边
   const selectedNodeEdges = useMemo(() => {
@@ -137,6 +150,36 @@ export default function KnowledgeGraph() {
     fg.zoomToFit(400, 40);
   }, []);
 
+  const handleFullscreen = useCallback(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    if (document.fullscreenElement) {
+      document.exitFullscreen();
+    } else {
+      el.requestFullscreen();
+    }
+  }, []);
+
+  const handleExportPNG = useCallback(() => {
+    const canvas = document.querySelector('canvas');
+    if (!canvas) return;
+    const link = document.createElement('a');
+    link.download = 'knowledge-graph.png';
+    link.href = canvas.toDataURL('image/png');
+    link.click();
+    messageApi.success('PNG 导出成功');
+  }, [messageApi]);
+
+  const handleExportJSON = useCallback(() => {
+    if (!graphData) return;
+    const blob = new Blob([JSON.stringify(graphData, null, 2)], { type: 'application/json' });
+    const link = document.createElement('a');
+    link.download = 'knowledge-graph.json';
+    link.href = URL.createObjectURL(blob);
+    link.click();
+    messageApi.success('JSON 导出成功');
+  }, [graphData, messageApi]);
+
   if (loading) {
     return (
       <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -154,16 +197,31 @@ export default function KnowledgeGraph() {
       }}>
         <span style={{ fontSize: 15, fontWeight: 600 }}>知识图谱</span>
         <div style={{ marginLeft: 'auto', display: 'flex', gap: 8 }}>
-          <Button size="small" icon={<FullscreenOutlined />} style={{ borderRadius: 8 }}>全屏</Button>
-          <Button size="small" icon={<ExportOutlined />} style={{ borderRadius: 8 }}>导出</Button>
-          <Button size="small" type="primary" icon={<PlusOutlined />} style={{ borderRadius: 8 }}>
+          <Button size="small" icon={<FullscreenOutlined />} style={{ borderRadius: 8 }} onClick={handleFullscreen}>
+            全屏
+          </Button>
+          <Dropdown menu={{
+            items: [
+              { key: 'png', label: '导出为 PNG', onClick: handleExportPNG },
+              { key: 'json', label: '导出为 JSON', onClick: handleExportJSON },
+            ],
+          }} trigger={['click']}>
+            <Button size="small" icon={<ExportOutlined />} style={{ borderRadius: 8 }}>导出</Button>
+          </Dropdown>
+          <Button
+            size="small"
+            type="primary"
+            icon={<PlusOutlined />}
+            style={{ borderRadius: 8 }}
+            onClick={() => setCreateModalOpen(true)}
+          >
             手动关联
           </Button>
         </div>
       </div>
 
       {/* 图谱区域 */}
-      <div style={{ flex: 1, position: 'relative', overflow: 'hidden' }}>
+      <div style={{ flex: 1, position: 'relative', overflow: 'hidden' }} ref={containerRef}>
         {fgData.nodes.length === 0 ? (
           <div style={{
             position: 'absolute', inset: 0, display: 'flex',
@@ -309,7 +367,7 @@ export default function KnowledgeGraph() {
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
               <div style={{ fontWeight: 600, fontSize: 14 }}>
-                📄 {selectedNodeId.slice(0, 8)}...
+                📄 {selectedNodeData?.title || selectedNodeId.slice(0, 8)}
               </div>
               <Button size="small" type="link" onClick={() => setSelectedNodeId(null)}>关闭</Button>
             </div>
@@ -329,6 +387,9 @@ export default function KnowledgeGraph() {
                 {selectedNodeEdges.slice(0, 5).map((edge: KnowledgeEdge) => {
                   const isSource = edge.source_id === selectedNodeId;
                   const config = RELATION_CONFIG[edge.relation_type] || RELATION_CONFIG.related_to;
+                  const otherId = isSource ? edge.target_id : edge.source_id;
+                  const otherNode = graphData.nodes.find((n) => n.id === otherId);
+                  const otherLabel = otherNode?.title || otherId.slice(0, 8);
                   return (
                     <div key={edge.id} style={{
                       display: 'flex', alignItems: 'center', gap: 6,
@@ -339,7 +400,7 @@ export default function KnowledgeGraph() {
                         background: config.color, flexShrink: 0,
                       }} />
                       <span style={{ color: 'var(--color-text-secondary)' }}>
-                        {config.label} → {isSource ? edge.target_id.slice(0, 8) : edge.source_id.slice(0, 8)}...
+                        {config.label} → {otherLabel}
                       </span>
                     </div>
                   );
@@ -356,13 +417,34 @@ export default function KnowledgeGraph() {
               >
                 打开文档
               </Button>
-              <Button size="small" style={{ borderRadius: 6, flex: 1 }}>
+              <Button
+                size="small"
+                style={{ borderRadius: 6, flex: 1 }}
+                onClick={() => setManageModalOpen(true)}
+              >
                 编辑关联
               </Button>
             </div>
           </Card>
         )}
       </div>
+
+      <CreateEdgeModal
+        open={createModalOpen}
+        onClose={() => setCreateModalOpen(false)}
+        onSuccess={refreshGraph}
+      />
+
+      {selectedNodeId && (
+        <ManageEdgesModal
+          open={manageModalOpen}
+          onClose={() => setManageModalOpen(false)}
+          nodeId={selectedNodeId}
+          edges={selectedNodeEdges}
+          nodes={graphData?.nodes || []}
+          onSuccess={refreshGraph}
+        />
+      )}
     </>
   );
 }

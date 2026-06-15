@@ -31,19 +31,43 @@ async def fulltext_search(
     return result.unique().scalars().all(), total
 
 
-# TODO: integrate with actual AI provider for embedding generation
 async def semantic_search(
     db: AsyncSession,
     user_id: uuid.UUID,
     query_text: str,
     top_k: int = 10,
 ) -> list[Document]:
-    # Placeholder: requires embedding generation from an AI provider
-    # When a provider is configured, generate embedding for query_text and use:
-    # query = select(Document).where(Document.owner_id == user_id).order_by(
-    #     Document.embedding.cosine_distance(query_embedding)
-    # ).limit(top_k)
-    return []
+    """语义搜索：将查询文本转为向量，按余弦距离排序返回最相关文档。
+
+    无 AI Provider 或 embedding 生成失败时返回空列表。
+    """
+    from app.services.ai_providers import ProviderNotConfiguredError, get_embedding_adapter
+
+    try:
+        adapter = await get_embedding_adapter(db)
+    except ProviderNotConfiguredError:
+        return []
+
+    try:
+        query_embedding = await adapter.generate_embedding(query_text)
+    except Exception:
+        return []
+
+    if not query_embedding:
+        return []
+
+    stmt = (
+        select(Document)
+        .options(joinedload(Document.tags))
+        .where(
+            Document.owner_id == user_id,
+            Document.embedding.isnot(None),
+        )
+        .order_by(Document.embedding.cosine_distance(query_embedding))
+        .limit(top_k)
+    )
+    result = await db.execute(stmt)
+    return list(result.unique().scalars().all())
 
 
 async def get_suggestions(

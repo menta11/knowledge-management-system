@@ -1,15 +1,16 @@
 import { useEffect, useState, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Button, Modal, Form, Input, Pagination, App, Avatar } from 'antd';
+import { Button, Modal, Form, Input, Pagination, App, Avatar, Segmented } from 'antd';
 import { PlusOutlined, AppstoreOutlined, UnorderedListOutlined, UploadOutlined } from '@ant-design/icons';
 import { useDocumentStore } from '../store/documentStore';
 import { useAuthStore } from '../store/authStore';
 import { tagsApi } from '../api/tags';
+import { searchApi } from '../api/search';
 import TopBar from '../components/TopBar';
 import DocCard from '../components/DocCard';
 import AIPanel from '../components/AIPanel';
 import ImportDocumentsModal from '../components/ImportDocumentsModal';
-import type { Tag } from '../types';
+import type { Document, Tag } from '../types';
 
 export default function KnowledgeBase() {
   const navigate = useNavigate();
@@ -26,21 +27,25 @@ export default function KnowledgeBase() {
   const [createForm] = Form.useForm();
   const [creating, setCreating] = useState(false);
   const [importModalOpen, setImportModalOpen] = useState(false);
+  const [searchMode, setSearchMode] = useState<'fulltext' | 'semantic'>('fulltext');
+  const [semanticResults, setSemanticResults] = useState<Document[]>([]);
+  const [semanticLoading, setSemanticLoading] = useState(false);
   const [allTags, setAllTags] = useState<Tag[]>([]);
 
   useEffect(() => {
     fetchDocuments();
   }, []);
 
-  // 搜索防抖
+  // 搜索防抖（仅全文模式）
   useEffect(() => {
+    if (searchMode === 'semantic') return;
     const timer = setTimeout(() => {
       if (searchValue !== (filters.search || '')) {
         setFilters({ search: searchValue || undefined });
       }
     }, 400);
     return () => clearTimeout(timer);
-  }, [searchValue]);
+  }, [searchValue, searchMode]);
 
   // 加载标签列表供筛选
   useEffect(() => {
@@ -63,6 +68,22 @@ export default function KnowledgeBase() {
       setCreating(false);
     }
   }, [createForm, createDocument, navigate, messageApi]);
+
+  const handleSemanticSearch = useCallback(async (query: string) => {
+    if (!query.trim()) {
+      setSemanticResults([]);
+      return;
+    }
+    setSemanticLoading(true);
+    try {
+      const results = await searchApi.semantic({ query, top_k: 20 });
+      setSemanticResults(results);
+    } catch {
+      messageApi.error('语义搜索失败，请确认 AI Provider 已配置');
+    } finally {
+      setSemanticLoading(false);
+    }
+  }, [messageApi]);
 
   const getLastViewedText = () => {
     if (documents.length === 0) return '';
@@ -119,15 +140,46 @@ export default function KnowledgeBase() {
         <div style={{ flex: 1, padding: 24, overflowY: 'auto' }}>
           {/* 标题 */}
           <div style={{ marginBottom: 20 }}>
-            <h2 style={{ fontSize: 20, fontWeight: 700, marginBottom: 4 }}>知识库</h2>
+            <h2 style={{ fontSize: 20, fontWeight: 700, marginBottom: 4 }}>
+                {searchMode === 'semantic' && semanticResults.length > 0 ? '语义搜索结果' : '知识库'}
+              </h2>
             <p style={{ fontSize: 13, color: 'var(--color-text-muted)' }}>
-              共 {total} 篇文档
-              {getLastViewedText() && ` · 最近阅读于 ${getLastViewedText()}`}
+              {searchMode === 'semantic'
+                ? `找到 ${semanticResults.length} 条相关文档`
+                : `共 ${total} 篇文档`
+              }
+              {searchMode === 'fulltext' && getLastViewedText() && ` · 最近阅读于 ${getLastViewedText()}`}
             </p>
           </div>
 
-          {/* 标签筛选芯片 + 视图切换 */}
-          <div style={{ display: 'flex', alignItems: 'center', marginBottom: 20 }}>
+          {/* 搜索模式切换 + 标签筛选芯片 + 视图切换 */}
+          <div style={{ display: 'flex', alignItems: 'center', marginBottom: 16 }}>
+            <Segmented
+              size="small"
+              value={searchMode}
+              onChange={(val) => {
+                setSearchMode(val as 'fulltext' | 'semantic');
+                setSemanticResults([]);
+              }}
+              options={[
+                { label: '关键词', value: 'fulltext' },
+                { label: '语义', value: 'semantic' },
+              ]}
+              style={{ marginRight: 12 }}
+            />
+            {searchMode === 'semantic' && (
+              <Button
+                size="small"
+                type="primary"
+                loading={semanticLoading}
+                onClick={() => handleSemanticSearch(searchValue)}
+                style={{ borderRadius: 6, marginRight: 12 }}
+              >
+                搜索
+              </Button>
+            )}
+            {searchMode === 'fulltext' && (
+            <>
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
               <button
                 onClick={() => setFilters({ tag: undefined })}
@@ -188,10 +240,44 @@ export default function KnowledgeBase() {
                 <AppstoreOutlined /> 网格
               </button>
             </div>
+            </>
+            )}
           </div>
 
           {/* 文档卡片列表 / 网格 */}
-          {loading ? (
+          {searchMode === 'semantic' ? (
+            /* ── 语义搜索结果 ── */
+            semanticLoading ? (
+              <div style={{ textAlign: 'center', padding: 60, color: 'var(--color-text-muted)' }}>
+                AI 正在分析语义...
+              </div>
+            ) : semanticResults.length === 0 && searchValue.trim() ? (
+              <div style={{ textAlign: 'center', padding: 60, color: 'var(--color-text-muted)' }}>
+                <div style={{ fontSize: 48, marginBottom: 16 }}>🔍</div>
+                <div style={{ fontSize: 16, fontWeight: 500, marginBottom: 8 }}>
+                  未找到相关文档
+                </div>
+                <div style={{ fontSize: 13 }}>尝试换个关键词，或确保已有文档包含 embedding</div>
+              </div>
+            ) : semanticResults.length > 0 ? (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                {semanticResults.map((doc) => (
+                  <DocCard
+                    key={doc.id}
+                    document={doc}
+                    viewMode="list"
+                    favorited={doc.is_favorited}
+                    onClick={(id) => navigate(`/documents/${id}`)}
+                    onToggleFavorite={toggleFavorite}
+                  />
+                ))}
+              </div>
+            ) : (
+              <div style={{ textAlign: 'center', padding: 60, color: 'var(--color-text-muted)' }}>
+                输入关键词后点击「搜索」进行语义检索
+              </div>
+            )
+          ) : loading ? (
             <div style={{ textAlign: 'center', padding: 60, color: 'var(--color-text-muted)' }}>
               加载中...
             </div>
@@ -246,8 +332,8 @@ export default function KnowledgeBase() {
             </div>
           )}
 
-          {/* 分页 */}
-          {total > pageSize && (
+          {/* 分页（仅全文模式） */}
+          {searchMode === 'fulltext' && total > pageSize && (
             <div style={{
               display: 'flex', justifyContent: 'center',
               marginTop: 20, paddingTop: 16,

@@ -15,31 +15,37 @@ const PROVIDER_STYLES: Record<string, { icon: string; color: string; bg: string 
 
 interface ProviderCardProps {
   provider: ProviderResponse;
+  mode: 'chat' | 'embedding';
   onUpdated: () => void;
   onDeleted: () => void;
 }
 
-export default function ProviderCard({ provider, onUpdated, onDeleted }: ProviderCardProps) {
+export default function ProviderCard({ provider, mode, onUpdated, onDeleted }: ProviderCardProps) {
   const { message: messageApi } = App.useApp();
   const [expanded, setExpanded] = useState(false);
   const [testing, setTesting] = useState(false);
   const [saving, setSaving] = useState(false);
 
   const style = PROVIDER_STYLES[provider.provider_type] || PROVIDER_STYLES.openai_compatible;
-  const isConnected = provider.is_enabled && provider.api_key_masked;
+  const isEnabled = mode === 'chat' ? provider.is_chat_enabled : provider.is_embedding_enabled;
+  const isConnected = isEnabled && provider.api_key_masked;
 
   // 编辑状态
   const [form, setForm] = useState<ProviderUpdate>({
     api_key: '',
     base_url: provider.base_url || '',
     default_model: provider.default_model || '',
+    default_embedding_model: provider.default_embedding_model || '',
     temperature: provider.temperature ?? undefined,
     max_tokens: provider.max_tokens ?? undefined,
   });
 
   const handleToggle = async (checked: boolean) => {
     try {
-      await settingsApi.updateProvider(provider.id, { is_enabled: checked });
+      const updateData = mode === 'chat'
+        ? { is_chat_enabled: checked }
+        : { is_embedding_enabled: checked };
+      await settingsApi.updateProvider(provider.id, updateData);
       onUpdated();
       messageApi.success(checked ? '已启用' : '已禁用');
     } catch {
@@ -73,6 +79,7 @@ export default function ProviderCard({ provider, onUpdated, onDeleted }: Provide
       if (form.api_key) updateData.api_key = form.api_key;
       if (form.base_url) updateData.base_url = form.base_url;
       if (form.default_model) updateData.default_model = form.default_model;
+      if (form.default_embedding_model) updateData.default_embedding_model = form.default_embedding_model;
       if (form.temperature !== undefined) updateData.temperature = form.temperature;
       if (form.max_tokens !== undefined) updateData.max_tokens = form.max_tokens;
       await settingsApi.updateProvider(provider.id, updateData);
@@ -111,7 +118,9 @@ export default function ProviderCard({ provider, onUpdated, onDeleted }: Provide
         <div style={{ flex: 1 }}>
           <div style={{ fontWeight: 600, fontSize: 14 }}>{provider.name}</div>
           <div style={{ fontSize: 11, color: 'var(--color-text-muted)' }}>
-            {provider.provider_type} {provider.default_model ? `/ ${provider.default_model}` : ''}
+            {provider.provider_type}
+            {provider.default_model ? ` · Chat: ${provider.default_model}` : ''}
+            {provider.default_embedding_model ? ` · Emb: ${provider.default_embedding_model}` : ''}
           </div>
         </div>
         <span style={{
@@ -125,7 +134,7 @@ export default function ProviderCard({ provider, onUpdated, onDeleted }: Provide
         </span>
         <Switch
           size="small"
-          checked={provider.is_enabled}
+          checked={isEnabled}
           onChange={handleToggle}
           onClick={(_, e) => e.stopPropagation()}
         />
@@ -165,13 +174,25 @@ export default function ProviderCard({ provider, onUpdated, onDeleted }: Provide
           <div style={{ display: 'flex', gap: 12 }}>
             <div style={{ flex: 1 }}>
               <label style={{ fontSize: 11, color: 'var(--color-text-muted)', display: 'block', marginBottom: 4 }}>
-                默认模型
+                Chat 模型
               </label>
               <Input
                 size="small"
                 value={form.default_model || ''}
                 onChange={(e) => setForm((prev) => ({ ...prev, default_model: e.target.value }))}
                 placeholder="gpt-4o"
+                style={{ fontSize: 12 }}
+              />
+            </div>
+            <div style={{ flex: 1 }}>
+              <label style={{ fontSize: 11, color: 'var(--color-text-muted)', display: 'block', marginBottom: 4 }}>
+                Embedding 模型
+              </label>
+              <Input
+                size="small"
+                value={form.default_embedding_model || ''}
+                onChange={(e) => setForm((prev) => ({ ...prev, default_embedding_model: e.target.value }))}
+                placeholder="text-embedding-3-small"
                 style={{ fontSize: 12 }}
               />
             </div>
@@ -213,6 +234,7 @@ export default function ProviderCard({ provider, onUpdated, onDeleted }: Provide
             <Button size="small" onClick={() => setForm({
               api_key: '', base_url: provider.base_url || '',
               default_model: provider.default_model || '',
+              default_embedding_model: provider.default_embedding_model || '',
               temperature: provider.temperature ?? undefined,
               max_tokens: provider.max_tokens ?? undefined,
             })} style={{ borderRadius: 6 }}>

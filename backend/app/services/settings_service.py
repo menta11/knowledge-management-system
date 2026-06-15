@@ -21,8 +21,10 @@ def _provider_to_response(provider: AIProvider) -> dict:
         "provider_type": provider.provider_type,
         "api_key_masked": _mask_api_key(provider.api_key),
         "base_url": provider.base_url,
-        "is_enabled": provider.is_enabled,
+        "is_chat_enabled": provider.is_chat_enabled,
+        "is_embedding_enabled": provider.is_embedding_enabled,
         "default_model": provider.default_model,
+        "default_embedding_model": provider.default_embedding_model,
         "temperature": provider.temperature,
         "max_tokens": provider.max_tokens,
         "created_at": provider.created_at,
@@ -44,16 +46,26 @@ async def create_provider(db: AsyncSession, data: dict) -> dict:
 
 
 async def update_provider(db: AsyncSession, provider: AIProvider, data: dict) -> dict:
-    # 互斥：启用一个 Provider 时，自动禁用所有其他
-    if data.get("is_enabled") is True:
+    # 互斥分离：Chat 和 Embedding 各自独立的唯一启用
+    if data.get("is_chat_enabled") is True:
         result = await db.execute(
             select(AIProvider).where(
-                AIProvider.is_enabled == True,   # noqa: E712
+                AIProvider.is_chat_enabled == True,   # noqa: E712
                 AIProvider.id != provider.id,
             )
         )
         for other in result.scalars().all():
-            other.is_enabled = False
+            other.is_chat_enabled = False
+
+    if data.get("is_embedding_enabled") is True:
+        result = await db.execute(
+            select(AIProvider).where(
+                AIProvider.is_embedding_enabled == True,   # noqa: E712
+                AIProvider.id != provider.id,
+            )
+        )
+        for other in result.scalars().all():
+            other.is_embedding_enabled = False
 
     for key, value in data.items():
         if value is not None:

@@ -6,6 +6,7 @@ export interface ProviderCreate {
   api_key?: string;
   base_url?: string;
   default_model?: string;
+  default_embedding_model?: string;
   temperature?: number;
   max_tokens?: number;
 }
@@ -14,8 +15,10 @@ export interface ProviderUpdate {
   name?: string;
   api_key?: string;
   base_url?: string;
-  is_enabled?: boolean;
+  is_chat_enabled?: boolean;
+  is_embedding_enabled?: boolean;
   default_model?: string;
+  default_embedding_model?: string;
   temperature?: number;
   max_tokens?: number;
 }
@@ -26,8 +29,10 @@ export interface ProviderResponse {
   provider_type: string;
   api_key_masked: string | null;
   base_url: string | null;
-  is_enabled: boolean;
+  is_chat_enabled: boolean;
+  is_embedding_enabled: boolean;
   default_model: string | null;
+  default_embedding_model: string | null;
   temperature: number | null;
   max_tokens: number | null;
   created_at: string | null;

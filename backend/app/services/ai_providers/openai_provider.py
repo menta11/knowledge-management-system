@@ -116,10 +116,7 @@ class OpenAICompatibleProvider(BaseAIProvider):
         return models
 
     async def generate_embedding(self, text: str) -> list[float]:
-        embedding_model = self.extra_config.get(
-            "embedding_model",
-            "text-embedding-3-small",
-        )
+        embedding_model = self.default_embedding_model or "text-embedding-3-small"
         try:
             response = await self.client.embeddings.create(
                 model=embedding_model,

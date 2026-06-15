@@ -77,8 +77,14 @@ async def create_document(db: AsyncSession, owner_id: uuid.UUID, data: dict) -> 
     doc = Document(owner_id=owner_id, **data)
     db.add(doc)
     await db.commit()
-    await db.refresh(doc)
-    # 重新查询以加载 tags（新文档通常无标签，但 from_attributes 需要此字段）
+
+    # 生成 embedding（最佳努力，失败不影响文档创建）
+    from app.services.embedding_service import generate_document_embedding
+
+    await generate_document_embedding(db, doc)
+    await db.commit()
+
+    # 重新查询以加载 tags 和 embedding
     result = await db.execute(
         select(Document).options(joinedload(Document.tags)).where(Document.id == doc.id)
     )
@@ -110,11 +116,28 @@ async def update_document(db: AsyncSession, doc: Document, data: dict) -> Docume
     db.add(version)
     await db.commit()
     await db.refresh(doc)
+
     # 重新查询以加载 tags
     result = await db.execute(
         select(Document).options(joinedload(Document.tags)).where(Document.id == doc.id)
     )
-    return result.unique().scalar_one()
+    doc = result.unique().scalar_one()
+
+    # 标题或内容变更时重新生成 embedding
+    content_changed = "title" in data or "content" in data
+    if content_changed:
+        from app.services.embedding_service import generate_document_embedding
+
+        await generate_document_embedding(db, doc)
+        await db.commit()
+
+        # 重新查询以确保 tags 和 embedding 正确加载
+        result = await db.execute(
+            select(Document).options(joinedload(Document.tags)).where(Document.id == doc.id)
+        )
+        doc = result.unique().scalar_one()
+
+    return doc
 
 
 async def soft_delete_document(db: AsyncSession, doc: Document) -> None:

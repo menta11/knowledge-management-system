@@ -16,6 +16,8 @@ class AIProvider(Base):
     api_key = mapped_column(String(500))
     base_url = mapped_column(String(500))
     is_enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    is_chat_enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    is_embedding_enabled: Mapped[bool] = mapped_column(Boolean, default=False)
     default_model = mapped_column(String(100))
     default_embedding_model = mapped_column(String(100))
     temperature = mapped_column(Float, default=0.7)

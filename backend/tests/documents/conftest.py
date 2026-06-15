@@ -101,8 +101,8 @@ async def tagged_docs(client: AsyncClient, auth_headers: dict, db_session: Async
     me = await client.get("/api/v1/auth/me", headers=auth_headers)
     owner_id = uuid.UUID(me.json()["id"])
 
-    py_tag = Tag(id=uuid.uuid4(), name="Python", usage_count=0)
-    js_tag = Tag(id=uuid.uuid4(), name="JavaScript", usage_count=0)
+    py_tag = Tag(id=uuid.uuid4(), name="Python", usage_count=0, owner_id=owner_id)
+    js_tag = Tag(id=uuid.uuid4(), name="JavaScript", usage_count=0, owner_id=owner_id)
     db_session.add_all([py_tag, js_tag])
     await db_session.flush()
 

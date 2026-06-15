@@ -57,24 +57,25 @@ def create_provider(provider_orm: AIProvider) -> BaseAIProvider:
         max_tokens=provider_orm.max_tokens,
         provider_type=provider_orm.provider_type,
         extra_config=provider_orm.extra_config or {},
+        default_embedding_model=provider_orm.default_embedding_model,
     )
 
 
 async def get_default_provider(db: AsyncSession) -> AIProvider:
-    """获取第一个已启用的 provider。
+    """获取第一个启用 Chat 的 provider。
 
     Raises:
-        ValueError: 没有可用的 AI provider
+        ProviderNotConfiguredError: 没有启用的 Chat provider
     """
     result = await db.execute(
         select(AIProvider)
-        .where(AIProvider.is_enabled == True)  # noqa: E712
+        .where(AIProvider.is_chat_enabled == True)  # noqa: E712
         .order_by(AIProvider.created_at)
         .limit(1)
     )
     provider = result.scalar_one_or_none()
     if not provider:
-        raise ProviderNotConfiguredError("未配置 AI 服务商，请先在设置中添加并启用一个 Provider")
+        raise ProviderNotConfiguredError("未配置 Chat 模型，请先在设置中启用一个 Provider 的 Chat 功能")
     return provider
 
 
@@ -90,7 +91,7 @@ async def get_provider_for_conversation(
             select(AIProvider).where(AIProvider.id == conv.provider_id)
         )
         provider = result.scalar_one_or_none()
-        if provider and provider.is_enabled:
+        if provider and provider.is_chat_enabled:
             return create_provider(provider)
     # 回退到默认 provider
     provider = await get_default_provider(db)
@@ -101,3 +102,34 @@ async def get_default_adapter(db: AsyncSession) -> BaseAIProvider:
     """获取默认 provider 的适配器实例，用于 AI action 函数。"""
     provider = await get_default_provider(db)
     return create_provider(provider)
+
+
+async def get_embedding_adapter(db: AsyncSession) -> BaseAIProvider:
+    """获取能生成 embedding 的适配器。
+
+    遍历所有启用 Embedding 的 provider，跳过不支持的类型（如 Anthropic），
+    优先选择配置了 default_embedding_model 的。找不到时抛出 ProviderNotConfiguredError。
+    """
+    result = await db.execute(
+        select(AIProvider)
+        .where(AIProvider.is_embedding_enabled == True)  # noqa: E712
+        .order_by(AIProvider.created_at)
+    )
+    providers = result.scalars().all()
+
+    if not providers:
+        raise ProviderNotConfiguredError("未配置 Embedding 模型，请先在设置中启用一个 Provider 的 Embedding 功能")
+
+    # 优先选配置了 default_embedding_model 的
+    for p in providers:
+        if p.provider_type == "anthropic":
+            continue
+        if p.default_embedding_model:
+            return create_provider(p)
+
+    # 回退：第一个非 Anthropic 的
+    for p in providers:
+        if p.provider_type != "anthropic":
+            return create_provider(p)
+
+    raise ProviderNotConfiguredError("所有已启用的 Embedding Provider 均不支持")

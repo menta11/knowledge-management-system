@@ -4,7 +4,8 @@ import { SendOutlined } from '@ant-design/icons';
 import { graphApi } from '../../api/graph';
 import { aiApi } from '../../api/ai';
 import { documentsApi } from '../../api/documents';
-import type { KnowledgeEdge, DocumentVersion } from '../../types';
+import type { KnowledgeEdge, DocumentVersion, GraphNode } from '../../types';
+import CreateEdgeModal from '../graph/CreateEdgeModal';
 
 interface EditorSidePanelProps {
   documentId: string;
@@ -134,12 +135,15 @@ function AITab({ documentId }: { documentId: string; messageApi: ReturnType<type
 // 关联 Tab
 function RelationsTab({ documentId, messageApi }: { documentId: string; messageApi: ReturnType<typeof App.useApp>['message'] }) {
   const [edges, setEdges] = useState<KnowledgeEdge[]>([]);
+  const [nodes, setNodes] = useState<GraphNode[]>([]);
   const [loading, setLoading] = useState(false);
+  const [createModalOpen, setCreateModalOpen] = useState(false);
 
-  useEffect(() => {
+  const loadRelations = useCallback(() => {
     setLoading(true);
     graphApi.getFullGraph()
       .then((data) => {
+        setNodes(data.nodes);
         const related = data.edges.filter(
           (e: KnowledgeEdge) => e.source_id === documentId || e.target_id === documentId
         );
@@ -148,6 +152,10 @@ function RelationsTab({ documentId, messageApi }: { documentId: string; messageA
       .catch(() => messageApi.error('加载关联失败'))
       .finally(() => setLoading(false));
   }, [documentId, messageApi]);
+
+  useEffect(() => { loadRelations(); }, [loadRelations]);
+
+  const getNodeTitle = (id: string) => nodes.find((n) => n.id === id)?.title || id.slice(0, 8);
 
   return (
     <>
@@ -184,7 +192,7 @@ function RelationsTab({ documentId, messageApi }: { documentId: string; messageA
                   fontSize: 12, fontWeight: 600, marginBottom: 2,
                   overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
                 }}>
-                  {relatedId.slice(0, 8)}...
+                  {getNodeTitle(relatedId)}
                 </div>
                 <div style={{ fontSize: 10, color: 'var(--color-text-muted)' }}>
                   关联类型：{RELATION_TYPE_LABELS[edge.relation_type] || edge.relation_type}
@@ -194,13 +202,22 @@ function RelationsTab({ documentId, messageApi }: { documentId: string; messageA
           );
         })
       )}
-      <button style={{
-        width: '100%', border: '1px dashed var(--color-border)', borderRadius: 8,
-        padding: 8, textAlign: 'center', fontSize: 12, color: 'var(--color-text-muted)',
-        cursor: 'pointer', background: 'none', marginTop: 4,
-      }}>
+      <button
+        onClick={() => setCreateModalOpen(true)}
+        style={{
+          width: '100%', border: '1px dashed var(--color-border)', borderRadius: 8,
+          padding: 8, textAlign: 'center', fontSize: 12, color: 'var(--color-text-muted)',
+          cursor: 'pointer', background: 'none', marginTop: 4,
+        }}
+      >
         + 添加关联文档
       </button>
+
+      <CreateEdgeModal
+        open={createModalOpen}
+        onClose={() => setCreateModalOpen(false)}
+        onSuccess={loadRelations}
+      />
 
       {/* AI 建议 */}
       <div style={{ fontSize: 11, color: 'var(--color-text-muted)', margin: '16px 0 10px' }}>AI 建议</div>
@@ -211,7 +228,7 @@ function RelationsTab({ documentId, messageApi }: { documentId: string; messageA
         <div style={{ fontWeight: 600, color: 'var(--color-primary)', marginBottom: 4, fontSize: 11 }}>
           💡 发现潜在关联
         </div>
-        AI 将基于文档内容为你推荐关联文档，点击上方"发现关联"按钮开始。
+        AI 将基于文档内容为你推荐关联文档，点击工具栏中的 AI 按钮发现关联。
       </div>
     </>
   );
