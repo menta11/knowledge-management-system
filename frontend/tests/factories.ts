@@ -1,4 +1,4 @@
-import type { User, Document, Tag, DocumentVersion, DocumentImportResponse } from '../src/types';
+import type { User, Document, Tag, DocumentVersion, DocumentImportResponse, ProviderResponse } from '../src/types';
 
 // ─── 用户 ────────────────────────────────────────
 
@@ -129,6 +129,29 @@ export function mockDocumentImportResponse(overrides?: Partial<DocumentImportRes
     tags: ['Python', '测试'],
     tag_status: 'generated',
     message: null,
+    ...overrides,
+  };
+}
+
+// ─── 设置（AI Provider）───────────────────────────
+
+/**
+ * 创建模拟 Provider 响应
+ */
+export function mockProviderResponse(overrides?: Partial<ProviderResponse>): ProviderResponse {
+  return {
+    id: 'prov-1',
+    name: 'Test Provider',
+    provider_type: 'openai',
+    api_key_masked: '****7890',
+    base_url: 'https://api.openai.com/v1',
+    is_chat_enabled: true,
+    is_embedding_enabled: false,
+    default_model: 'gpt-4',
+    default_embedding_model: null,
+    temperature: 0.7,
+    max_tokens: 4096,
+    created_at: '2026-06-10T10:00:00Z',
     ...overrides,
   };
 }

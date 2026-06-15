@@ -1,5 +1,5 @@
 import { http, HttpResponse } from 'msw';
-import { mockUser, mockDocument, mockDocumentListResponse, mockDocumentVersion, mockDocumentImportResponse, mockTag } from './factories';
+import { mockUser, mockDocument, mockDocumentListResponse, mockDocumentVersion, mockDocumentImportResponse, mockTag, mockProviderResponse } from './factories';
 
 const BASE = '/api/v1';
 
@@ -237,4 +237,72 @@ export const handlers = [
       ],
     })
   ),
+
+  // ─── 设置 ──────────────────────────────────────
+
+  // 默认 Provider 数据
+  ...(() => {
+    const defaultProviders = [
+      mockProviderResponse({ id: 'prov-1', name: 'OpenAI', provider_type: 'openai', is_chat_enabled: true, default_model: 'gpt-5.5' }),
+      mockProviderResponse({ id: 'prov-2', name: 'DeepSeek', provider_type: 'deepseek', is_chat_enabled: false, is_embedding_enabled: true, default_embedding_model: 'text-embedding-3-small' }),
+    ];
+
+    return [
+      http.get(`${BASE}/settings/ai/providers`, () =>
+        HttpResponse.json([...defaultProviders])
+      ),
+
+      http.post(`${BASE}/settings/ai/providers`, async ({ request }) => {
+        const body = await request.json() as Record<string, unknown>;
+        const provider = mockProviderResponse({
+          id: `prov-${defaultProviders.length + 1}`,
+          name: body.name as string,
+          provider_type: body.provider_type as string,
+          api_key_masked: body.api_key ? `****${(body.api_key as string).slice(-4)}` : null,
+          created_at: new Date().toISOString(),
+        });
+        defaultProviders.push(provider);
+        return HttpResponse.json(provider, { status: 201 });
+      }),
+
+      http.put(`${BASE}/settings/ai/providers/:id`, async ({ params, request }) => {
+        const { id } = params;
+        const body = await request.json() as Record<string, unknown>;
+        const idx = defaultProviders.findIndex(p => p.id === id);
+        if (idx === -1) return HttpResponse.json({ detail: 'Provider not found' }, { status: 404 });
+        defaultProviders[idx] = { ...defaultProviders[idx], ...body };
+        return HttpResponse.json(defaultProviders[idx]);
+      }),
+
+      http.delete(`${BASE}/settings/ai/providers/:id`, ({ params }) => {
+        const { id } = params;
+        const idx = defaultProviders.findIndex(p => p.id === id);
+        if (idx === -1) return HttpResponse.json({ detail: 'Provider not found' }, { status: 404 });
+        defaultProviders.splice(idx, 1);
+        return new HttpResponse(null, { status: 204 });
+      }),
+
+      http.post(`${BASE}/settings/ai/providers/:id/test`, () =>
+        HttpResponse.json({ success: true, message: 'OK', latency_ms: 100.0, models_count: 3 })
+      ),
+
+      http.get(`${BASE}/settings/ai/providers/:id/models`, () =>
+        HttpResponse.json([
+          { model_id: 'gpt-4', display_name: 'GPT-4', model_type: 'chat' },
+          { model_id: 'text-embedding-3-small', display_name: 'Embedding V3 Small', model_type: 'embedding' },
+        ])
+      ),
+
+      // 用户更新（ProfilePanel / AppearancePanel 使用）
+      http.put(`${BASE}/auth/me`, async ({ request }) => {
+        const body = await request.json() as Record<string, unknown>;
+        return HttpResponse.json(mockUser({ ...body } as Partial<ReturnType<typeof mockUser>>));
+      }),
+
+      // 修改密码（SecurityPanel 使用）
+      http.post(`${BASE}/auth/change-password`, () =>
+        HttpResponse.json({ detail: '密码修改成功' })
+      ),
+    ];
+  })(),
 ];

@@ -350,7 +350,8 @@ AI 操作端点统一异常映射：`ProviderNotConfiguredError` → 503 / `Valu
 - ✅ 文档模块测试完成（93 用例：87 passed + 6 skipped，`tests/documents/`，含收藏模块修复，2026-06-12）
 - ✅ 标签模块测试完成（25 用例：22 passed + 3 skip，`tests/tags/`）
 - ✅ AI 模块测试完成（27 用例：24 passed + 3 skipped，`tests/ai/`，2026-06-12）
-- ⚠️ 其余 4 个模块测试待编写（graph/collaboration/search/settings）
+- ✅ 设置模块测试完成（21 用例：19 passed + 2 skipped，`tests/settings/`，2026-06-15）
+- ⚠️ 其余 3 个模块测试待编写（graph/collaboration/search）
 
 **前端单元测试：**
 - ✅ 测试基础设施（Vitest + RTL + MSW + jsdom，`frontend/tests/`）
@@ -359,7 +360,8 @@ AI 操作端点统一异常映射：`ProviderNotConfiguredError` → 503 / `Valu
 - ✅ 标签页面测试完成（13 用例：12 passed + 1 skip，`tests/tags/`）
 - ✅ AI 对话页面测试完成（14 用例，`tests/ai/`，2026-06-12）
 - ✅ 收藏与最近页面测试完成（6 用例全部 passed，`tests/favorites/`，2026-06-12）
-- ⚠️ 其余模块测试待编写（图谱/设置等）
+- ✅ 设置页面测试完成（17 用例：15 passed + 2 skip，`tests/settings/`，2026-06-15）
+- ⚠️ 其余模块测试待编写（图谱等）
 
 **E2E 测试（Playwright）：**
 - ✅ 测试基础设施（Playwright + Chromium + POM 模式 + pg 直连 kms_test 清理，`frontend/e2e/`）
@@ -386,6 +388,10 @@ backend/tests/
     ├── conftest.py      # 标签专属 fixture（auth_headers, sample_tag, tag_with_docs 等）
     ├── test_tags.py     # CRUD + usage_count 联动 + 文档列表（25 用例）
     └── 03-标签模块.md   # 测试文档 v2.0
+└── settings/             # 设置模块（已完成，2026-06-15）
+    ├── conftest.py      # 设置专属 fixture（auth_headers, sample_provider, MockProviderAdapter 等）
+    ├── test_settings.py # Provider CRUD + 互斥 + 连接测试 + 模型获取（21 用例）
+    └── 06-设置模块.md   # 测试文档 v2.0
 
 frontend/tests/
 ├── setup.ts             # 全局 setup（jest-dom + matchMedia + ResizeObserver mock + MSW）
@@ -412,6 +418,9 @@ frontend/tests/
     ├── 05-收藏与最近.md   # 测试文档 v2.0（6 用例）
     ├── Favorites.test.tsx # 收藏页面（4 用例）
     └── Recent.test.tsx    # 最近页面（2 用例）
+└── settings/              # 设置页面（已完成，2026-06-15）
+    ├── 06-设置页面.md     # 测试文档 v2.0（19 用例）
+    └── Settings.test.tsx  # 4 个 Tab 覆盖（17 用例：15 passed + 2 skip）
 ```
 
 **运行测试：**
@@ -557,6 +566,23 @@ npx playwright test --headed         # 可视化浏览器
 - 硅基流动接入（BAAI/bge-m3，1024维） + 回填脚本
 - 知识图谱 AI 自动关联（POST /graph/auto-relate + 前端「AI 发现关联」按钮）
 
+**2026-06-15 设置模块后端测试（commit 待提交）：**
+- 新建 `tests/settings/` 目录，参照 `tests/tags/` 模式
+- 测试文档 v2.0（`06-设置模块.md`）：20 用例（18 可执行 + 2 skip），含 12 项规格 vs 代码差异对比
+- conftest.py：auth_headers + sample_provider/second_provider 工厂 + MockProviderAdapter（monkeypatch）
+- test_settings.py：6 个 Test Class 按端点分组，覆盖 Provider CRUD + Chat/Embedding 互斥 + 连接测试(mock) + 模型获取(mock)
+- 21 用例：19 passed + 2 skipped（temperature/max_tokens 缺 Pydantic validator）
+- 全量回归：183 passed + 18 skipped（零回归）
+
+**2026-06-15 设置模块前端测试：**
+- 新建 `frontend/tests/settings/` 目录
+- 测试文档 v2.0（`06-设置页面.md`）：19 用例（17 可执行 + 2 skip），含 8 项规格 vs 代码差异对比
+- MSW handlers：补全设置 API（GET/POST/PUT/DELETE /providers + test + models）+ PUT /auth/me + POST /auth/change-password
+- factories.ts：新增 `mockProviderResponse()` 工厂函数
+- Settings.test.tsx：6 个 describe 块覆盖 Settings 页面 Tab 导航 + AI 模型配置 + 个人资料 + 密码安全 + 外观主题 + 占位面板
+- 17 用例：15 passed + 2 skipped（Modal 关闭 + Input.Password change 事件在 jsdom 不可靠）
+- 全量回归：93 passed + 4 skipped（零回归）
+
 ## 待实现功能
 
 - **SSE 流式对话**：`chat_stream` 接口已就绪，需新增 SSE 端点 + 前端 EventSource 接收
@@ -566,8 +592,8 @@ npx playwright test --headed         # 可视化浏览器
 - **用户名格式校验**：`RegisterRequest` 无校验（3-50 字符 + 字母数字下划线），待补 validator
 - ✅ ~~唯一冲突检查~~：`PUT /me` 修改 username/email 时唯一检查 + 409 已实现（2026-06-15）
 - **refresh Token 轮转**：当前无 Token 轮转/黑名单机制，旧 refresh_token 在有效期内仍可使用
-- **其余模块后端测试**：ai/graph/collaboration/search/settings（参照 `tests/auth/` / `tests/tags/` 模式）
-- **其余模块前端测试**：AI对话/图谱等（参照 `tests/documents/` / `tests/tags/` / `tests/favorites/` 模式）
+- **其余模块后端测试**：graph/collaboration/search（参照 `tests/auth/` / `tests/tags/` / `tests/settings/` 模式）
+- **其余模块前端测试**：AI对话/图谱/设置等（参照 `tests/documents/` / `tests/tags/` / `tests/favorites/` 模式）
 
 ## 开发约定
 
@@ -576,4 +602,4 @@ npx playwright test --headed         # 可视化浏览器
 
 ---
 
-> 此文件随开发进度同步更新，最后更新：2026-06-15 pgvector 语义搜索 + 图谱修复 + Chat/Embedding 分离（后端 162 passed + 前端 76 passed）
+> 此文件随开发进度同步更新，最后更新：2026-06-15 设置模块前后端测试完成（后端 183 passed + 前端 93 passed）
