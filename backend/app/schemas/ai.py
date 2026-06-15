@@ -50,3 +50,12 @@ class AICompareRequest(BaseModel):
 class AIAskRequest(BaseModel):
     document_id: uuid.UUID
     question: str
+
+
+class MessageBatchItem(BaseModel):
+    role: str  # "user" | "assistant"
+    content: str
+
+
+class MessageBatchCreate(BaseModel):
+    messages: list[MessageBatchItem]

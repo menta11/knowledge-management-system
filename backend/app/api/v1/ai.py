@@ -14,6 +14,7 @@ from app.schemas.ai import (
     AICompareRequest,
     ConversationCreate,
     ConversationResponse,
+    MessageBatchCreate,
     MessageCreate,
     MessageResponse,
 )
@@ -92,6 +93,27 @@ async def send_message(
             db, conv_id, data.content,
             user_id=current_user.id,
             document_id=data.document_id,
+        )
+    except Exception as e:
+        _handle_ai_error(e)
+
+
+@router.post("/conversations/{conv_id}/messages/batch", response_model=list[MessageResponse], status_code=status.HTTP_201_CREATED)
+async def save_messages(
+    conv_id: uuid.UUID,
+    data: MessageBatchCreate,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """批量保存消息到对话（不调用 AI），用于快捷操作结果的持久化。"""
+    result = await db.execute(select(AIConversation).where(AIConversation.id == conv_id))
+    conv = result.scalar_one_or_none()
+    if not conv:
+        raise HTTPException(status_code=404, detail="Conversation not found")
+    try:
+        return await ai_service.save_messages(
+            db, conv_id,
+            [{"role": m.role, "content": m.content} for m in data.messages],
         )
     except Exception as e:
         _handle_ai_error(e)

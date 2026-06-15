@@ -21,7 +21,7 @@ export default function AIPanel() {
   const { message: messageApi } = App.useApp();
   const {
     conversations, currentConversationId, messages, sending,
-    fetchConversations, createConversation, sendMessage,
+    fetchConversations, createConversation, sendMessage, addMessages,
     setCurrentConversation,
   } = useAIStore();
   const { documents, fetchDocuments } = useDocumentStore();
@@ -77,12 +77,13 @@ export default function AIPanel() {
             document_id_a: docIdA as any,
             document_id_b: docId as any,
           });
-          // 通过 sendMessage 持久化对比结果
           const docA = documents.find((d) => d.id === docIdA);
           const docB = documents.find((d) => d.id === docId);
-          await sendMessage(
-            `📄 对比「${docA?.title || '文档A'}」🆚「${docB?.title || '文档B'}」\n\n${res.comparison}`,
-          );
+          // 直接保存用户意图 + AI 结果，不再经过 AI
+          await addMessages([
+            { role: 'user', content: `对比「${docA?.title || '文档A'}」和「${docB?.title || '文档B'}」` },
+            { role: 'assistant', content: res.comparison },
+          ]);
         } catch {
           messageApi.error('对比失败，请检查 AI 服务配置');
         } finally {
@@ -106,11 +107,11 @@ export default function AIPanel() {
         await ensureConversation(`标签：${docTitle}`);
         // 先生成标签（写入 DB）
         const res = await aiApi.generateTags({ document_id: docId as any });
-        // 通过 sendMessage 持久化标签结果
-        await sendMessage(
-          `为「${docTitle}」生成了标签：${res.tags.map((t: string) => `「${t}」`).join('、')}`,
-          docId,
-        );
+        // 直接保存用户意图 + AI 结果，不再经过 AI
+        await addMessages([
+          { role: 'user', content: `为「${docTitle}」生成标签` },
+          { role: 'assistant', content: `为「${docTitle}」生成了标签：${res.tags.map((t: string) => `「${t}」`).join('、')}` },
+        ]);
       }
     } catch {
       messageApi.error('操作失败，请检查 AI 服务配置');

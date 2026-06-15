@@ -33,6 +33,12 @@ export const aiApi = {
       .then((res) => res.data);
   },
 
+  saveMessages(conversationId: string, messages: { role: string; content: string }[]): Promise<AIMessage[]> {
+    return apiClient
+      .post(`/ai/conversations/${conversationId}/messages/batch`, { messages })
+      .then((res) => res.data);
+  },
+
   summarize(data: AIActionRequest): Promise<{ summary: string }> {
     return apiClient.post('/ai/actions/summarize', data).then((res) => res.data);
   },
