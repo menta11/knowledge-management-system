@@ -1,0 +1,122 @@
+# 变更日志
+
+## 模块完成状态
+
+| 模块 | 后端 | 后端测试 | 前端 | 前端测试 | E2E |
+|------|:---:|:---:|:---:|:---:|:---:|
+| 认证 | ✅ | ✅ 27用例 | ✅ | ✅ 15用例 | ✅ 14用例 |
+| 文档 | ✅ | ✅ 93用例 | ✅ | ✅ 30用例 | — |
+| 标签 | ✅ | ✅ 25用例 | ✅ | ✅ 13用例 | — |
+| AI | ✅ | ✅ 27用例 | ✅ | ✅ 14用例 | — |
+| 图谱 | ✅ | ✅ 30用例 | ✅ | ✅ 15用例 | — |
+| 搜索 | ✅ | ✅ 25用例 | ✅ | ✅ 4用例 | — |
+| 协作 | ✅ | ⚠️ 待编写 | ✅ | ⚠️ 待规划 | — |
+| 设置 | ✅ | ✅ 21用例 | ✅ | ✅ 17用例 | — |
+| 收藏/最近 | ✅ | ✅（含文档模块） | ✅ | ✅ 6用例 | — |
+
+> 总计：后端 248 passed + 23 skipped · 前端 109 passed + 7 skipped · E2E 14 passed
+
+## 关键修复记录
+
+以下为仍具有诊断价值的修复，如需排查类似问题可参考：
+
+| 日期 | 问题 | 修复 |
+|------|------|------|
+| 2026-06-10 | passlib 1.7.4 不兼容 bcrypt 5.x | 改用 bcrypt 直接调用 |
+| 2026-06-10 | 401 拦截器劫持登录失败响应，导致无错误提示 | `client.ts` 新增公开端点白名单 |
+| 2026-06-10 | `migrations/env.py` autogenerate 生成空迁移 | 添加 `import app.models` |
+| 2026-06-10 | AI 连接失败时文档已入库却报"导入失败" | `import_service.py` 新增 ConnectionError/RuntimeError catch |
+| 2026-06-12 | `delete_conversation` FK 约束导致删除失败 | 先删消息再删对话 |
+| 2026-06-12 | `generate_tags` 生成过多标签 | prompt 优化：限制 2-3 个 + 优先复用已有 |
+| 2026-06-15 | `dependencies.py` 与 `auth.py` 双 session 导致改密码不生效 | `get_db` import 统一 |
+| 2026-06-15 | 标签全局共享 → 用户间互相可见/修改 | 加 `owner_id` FK + `(name, owner_id)` 复合唯一 |
+| 2026-06-15 | 图谱边重复创建 | 改为三重唯一（source+target+relation_type） |
+| 2026-06-15 | 设置页 Provider 启用互斥未生效 | 启用一个时自动禁用其他所有 |
+
+## 详细历史
+
+<details>
+<summary>2026-06-16 · 搜索模块前后端测试</summary>
+
+- 后端搜索测试：fulltext + semantic + autocomplete + recent（25 用例，23 passed + 2 skip）
+- 前端搜索测试：semantic + suggestions API 集成（4 用例）
+- 图谱模块前后端测试完成（后端 30 用例 + 前端 15 用例）
+
+**测试总计：** 后端 233 passed + 23 skipped · 前端 109 passed + 7 skipped
+
+</details>
+
+<details>
+<summary>2026-06-15 · pgvector 语义搜索 + 图谱修复 + Chat/Embedding 分离</summary>
+
+- pgvector v0.8.2 编译安装，documents.embedding 列启用
+- semantic_search 从占位符改为真实向量搜索（cosine_distance）
+- Embedding 自动生成管道（创建/编辑文档时自动调用 Provider）
+- Chat/Embedding 模型分离：is_chat_enabled / is_embedding_enabled 独立开关
+- 图谱模块权限修复：get_node_network 所有权检查 + 边操作权限验证
+- 图谱前端修复：孤立节点显示 + 标题替代UUID + 全屏/导出/手动关联/编辑关联
+- 知识图谱 AI 自动关联（POST /graph/auto-relate + 前端「AI 发现关联」按钮）
+- 硅基流动接入（BAAI/bge-m3，1024维）+ 回填脚本
+
+</details>
+
+<details>
+<summary>2026-06-15 · 设置模块功能补全 + 标签用户隔离</summary>
+
+- 设置模块后端测试：21 用例（19 passed + 2 skip）
+- 设置模块前端测试：17 用例（15 passed + 2 skip）
+- 标签用户隔离修复：`tags` 表加 `owner_id` FK + 复合唯一约束
+- 前端暗色模式：Ant Design darkAlgorithm + CSS 变量覆盖 + themeStore
+- 前端设置页面补全：ProfilePanel / SecurityPanel / AppearancePanel
+
+</details>
+
+<details>
+<summary>2026-06-12 · AI 面板功能化 + 标签模块测试</summary>
+
+- AIPanel 重写：功能完整的 AI 对话面板（自由对话 + 快捷提示 + 文档选择器）
+- `send_message` API 新增可选 `document_id` 参数
+- AIPanel 和 AIChat 共享 Zustand store，对话互通
+- 后端标签模块测试：25 用例（22 passed + 3 skip）
+- 前端标签页面测试：13 用例（12 passed + 1 skip）
+- 后端收藏/最近修复：`document_views` 表 + `is_favorited` 字段
+- 前端收藏/最近测试：6 用例
+
+</details>
+
+<details>
+<summary>2026-06-11 · 前端文档模块测试</summary>
+
+- 前端文档模块测试重写：30 用例（29 passed + 1 skip）
+- KnowledgeBase.test.tsx（13 用例）+ DocumentEditor.test.tsx（10 用例）+ ImportDocumentsModal.test.tsx（7 用例）
+- 测试基础设施增强：factories + msw-handlers + test-utilsx
+
+</details>
+
+<details>
+<summary>2026-06-10 · 文档导入 + 认证测试 + E2E</summary>
+
+- 后端：解析器注册表（6 种格式）+ `POST /documents/import` + AI 自动打标签
+- content_type ENUM 扩充至 10 个值
+- 认证模块测试：27 用例（20 passed + 7 skip）
+- 前端测试基础设施搭建：Vitest + RTL + MSW + jsdom
+- 登录注册测试：15 用例
+- Playwright E2E：14 用例
+- 错误消息中文化（auth.py + dependencies.py）
+- 测试基础设施重写：SQLite → PostgreSQL + asyncpg + NullPool
+
+</details>
+
+<details>
+<summary>2026-06-08 · 项目初始化</summary>
+
+- 13 张表 ORM 模型 + Alembic 迁移
+- 8 个路由模块、~50 个端点
+- JWT 双 Token 认证
+- 全文搜索（PostgreSQL `plainto_tsquery`）
+- AI Provider 适配器层（BaseAIProvider + 3 个适配器 + 工厂函数）
+- 前端路由 + 布局 + 登录注册 + 知识库页面 + 文档编辑器
+- 知识图谱页面（react-force-graph-2d）
+- AI 对话页面
+
+</details>
