@@ -1,4 +1,5 @@
 import type { User, Document, Tag, DocumentVersion, DocumentImportResponse, ProviderResponse } from '../src/types';
+import type { GraphNode, KnowledgeEdge, GraphData, GraphStats } from '../src/types/graph';
 
 // ─── 用户 ────────────────────────────────────────
 
@@ -169,6 +170,64 @@ export function mockTag(overrides?: Partial<Tag>): Tag {
     description: null,
     usage_count: 5,
     created_at: '2026-06-10T00:00:00Z',
+    ...overrides,
+  };
+}
+
+// ─── 图谱 ────────────────────────────────────────
+
+/**
+ * 创建模拟图谱节点
+ */
+export function mockGraphNode(overrides?: Partial<GraphNode>): GraphNode {
+  return {
+    id: 'doc-1',
+    title: '测试文档',
+    content_type: 'note',
+    ...overrides,
+  };
+}
+
+/**
+ * 创建模拟图谱边
+ */
+export function mockKnowledgeEdge(overrides?: Partial<KnowledgeEdge>): KnowledgeEdge {
+  return {
+    id: 'edge-1',
+    source_id: 'doc-1',
+    target_id: 'doc-2',
+    relation_type: 'related_to',
+    weight: 1.0,
+    description: null,
+    created_at: '2026-06-10T10:00:00Z',
+    ...overrides,
+  };
+}
+
+/**
+ * 创建模拟图谱数据
+ */
+export function mockGraphData(overrides?: Partial<GraphData>): GraphData {
+  return {
+    nodes: [
+      mockGraphNode({ id: 'doc-1', title: '文档A' }),
+      mockGraphNode({ id: 'doc-2', title: '文档B' }),
+    ],
+    edges: [
+      mockKnowledgeEdge({ id: 'edge-1', source_id: 'doc-1', target_id: 'doc-2', relation_type: 'related_to', weight: 0.8 }),
+    ],
+    ...overrides,
+  };
+}
+
+/**
+ * 创建模拟图谱统计
+ */
+export function mockGraphStats(overrides?: Partial<GraphStats>): GraphStats {
+  return {
+    node_count: 2,
+    edge_count: 1,
+    density: 0.5,
     ...overrides,
   };
 }

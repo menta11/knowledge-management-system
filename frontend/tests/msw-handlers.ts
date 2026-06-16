@@ -1,5 +1,5 @@
 import { http, HttpResponse } from 'msw';
-import { mockUser, mockDocument, mockDocumentListResponse, mockDocumentVersion, mockDocumentImportResponse, mockTag, mockProviderResponse } from './factories';
+import { mockUser, mockDocument, mockDocumentListResponse, mockDocumentVersion, mockDocumentImportResponse, mockTag, mockProviderResponse, mockGraphData, mockGraphStats, mockKnowledgeEdge, mockGraphNode } from './factories';
 
 const BASE = '/api/v1';
 
@@ -226,17 +226,92 @@ export const handlers = [
 
   // ─── 图谱 ──────────────────────────────────────
 
-  http.get(`${BASE}/graph`, () =>
-    HttpResponse.json({
+  // 默认图谱数据
+  ...(() => {
+    const defaultGraph = mockGraphData({
       nodes: [
-        { id: 'doc-1', title: '机器学习入门' },
-        { id: 'doc-2', title: '深度学习笔记' },
+        mockGraphNode({ id: 'doc-1', title: '机器学习入门', content_type: 'note' }),
+        mockGraphNode({ id: 'doc-2', title: '深度学习笔记', content_type: 'note' }),
+        mockGraphNode({ id: 'doc-3', title: 'Python 数据处理', content_type: 'markdown' }),
       ],
       edges: [
-        { id: 'edge-1', source_id: 'doc-1', target_id: 'doc-2', relation_type: 'related_to', weight: 0.8 },
+        mockKnowledgeEdge({ id: 'edge-1', source_id: 'doc-1', target_id: 'doc-2', relation_type: 'related_to', weight: 0.8 }),
+        mockKnowledgeEdge({ id: 'edge-2', source_id: 'doc-2', target_id: 'doc-3', relation_type: 'depends_on', weight: 0.6 }),
       ],
-    })
-  ),
+    });
+
+    return [
+      // 完整图谱
+      http.get(`${BASE}/graph`, () =>
+        HttpResponse.json(defaultGraph)
+      ),
+
+      // 节点关联网络
+      http.get(`${BASE}/graph/node/:documentId`, ({ params }) => {
+        const { documentId } = params;
+        const node = defaultGraph.nodes.find(n => n.id === documentId);
+        if (!node) return HttpResponse.json({ detail: '文档不存在或无权访问' }, { status: 403 });
+        const edges = defaultGraph.edges.filter(
+          e => e.source_id === documentId || e.target_id === documentId
+        );
+        const connectedIds = new Set<string>();
+        edges.forEach(e => { connectedIds.add(e.source_id); connectedIds.add(e.target_id); });
+        const nodes = defaultGraph.nodes.filter(n => connectedIds.has(n.id));
+        return HttpResponse.json({ nodes, edges });
+      }),
+
+      // 创建边
+      http.post(`${BASE}/graph/edges`, async ({ request }) => {
+        const body = await request.json() as { source_id: string; target_id: string; relation_type: string };
+        const existing = defaultGraph.edges.find(
+          e => e.source_id === body.source_id && e.target_id === body.target_id && e.relation_type === body.relation_type
+        );
+        if (existing) {
+          return HttpResponse.json({ detail: '同样关系类型的边已存在于这两个文档之间' }, { status: 400 });
+        }
+        const newEdge = mockKnowledgeEdge({
+          id: `edge-${defaultGraph.edges.length + 1}`,
+          ...body,
+          created_at: new Date().toISOString(),
+        });
+        defaultGraph.edges.push(newEdge);
+        return HttpResponse.json(newEdge, { status: 201 });
+      }),
+
+      // 更新边
+      http.put(`${BASE}/graph/edges/:id`, async ({ params, request }) => {
+        const { id } = params;
+        const body = await request.json() as Record<string, unknown>;
+        const idx = defaultGraph.edges.findIndex(e => e.id === id);
+        if (idx === -1) return HttpResponse.json({ detail: '关联不存在' }, { status: 404 });
+        defaultGraph.edges[idx] = { ...defaultGraph.edges[idx], ...body };
+        return HttpResponse.json(defaultGraph.edges[idx]);
+      }),
+
+      // 删除边
+      http.delete(`${BASE}/graph/edges/:id`, ({ params }) => {
+        const { id } = params;
+        const idx = defaultGraph.edges.findIndex(e => e.id === id);
+        if (idx === -1) return HttpResponse.json({ detail: '关联不存在' }, { status: 404 });
+        defaultGraph.edges.splice(idx, 1);
+        return new HttpResponse(null, { status: 204 });
+      }),
+
+      // 图谱统计
+      http.get(`${BASE}/graph/stats`, () =>
+        HttpResponse.json(mockGraphStats({
+          node_count: defaultGraph.nodes.length,
+          edge_count: defaultGraph.edges.length,
+          density: defaultGraph.edges.length / (defaultGraph.nodes.length * (defaultGraph.nodes.length - 1)),
+        }))
+      ),
+
+      // AI 自动发现关联
+      http.post(`${BASE}/graph/auto-relate`, () =>
+        HttpResponse.json({ created: 1, skipped: 0 })
+      ),
+    ];
+  })(),
 
   // ─── 设置 ──────────────────────────────────────
 
