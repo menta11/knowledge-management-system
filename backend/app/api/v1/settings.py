@@ -28,7 +28,7 @@ async def list_providers(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    providers = await settings_service.list_providers(db)
+    providers = await settings_service.list_providers(db, current_user.id)
     return [_to_provider_response(p) for p in providers]
 
 
@@ -38,7 +38,7 @@ async def create_provider(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    result = await settings_service.create_provider(db, data.model_dump(exclude_unset=True))
+    result = await settings_service.create_provider(db, current_user.id, data.model_dump(exclude_unset=True))
     return _to_provider_response(result)
 
 
@@ -49,7 +49,12 @@ async def update_provider(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    result = await db.execute(select(AIProvider).where(AIProvider.id == provider_id))
+    result = await db.execute(
+        select(AIProvider).where(
+            AIProvider.id == provider_id,
+            AIProvider.user_id == current_user.id,
+        )
+    )
     provider = result.scalar_one_or_none()
     if not provider:
         raise HTTPException(status_code=404, detail="Provider not found")
@@ -63,7 +68,12 @@ async def delete_provider(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    result = await db.execute(select(AIProvider).where(AIProvider.id == provider_id))
+    result = await db.execute(
+        select(AIProvider).where(
+            AIProvider.id == provider_id,
+            AIProvider.user_id == current_user.id,
+        )
+    )
     provider = result.scalar_one_or_none()
     if not provider:
         raise HTTPException(status_code=404, detail="Provider not found")
@@ -76,7 +86,12 @@ async def test_connection(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    result = await db.execute(select(AIProvider).where(AIProvider.id == provider_id))
+    result = await db.execute(
+        select(AIProvider).where(
+            AIProvider.id == provider_id,
+            AIProvider.user_id == current_user.id,
+        )
+    )
     if not result.scalar_one_or_none():
         raise HTTPException(status_code=404, detail="Provider not found")
     try:
@@ -92,7 +107,12 @@ async def fetch_models(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    result = await db.execute(select(AIProvider).where(AIProvider.id == provider_id))
+    result = await db.execute(
+        select(AIProvider).where(
+            AIProvider.id == provider_id,
+            AIProvider.user_id == current_user.id,
+        )
+    )
     if not result.scalar_one_or_none():
         raise HTTPException(status_code=404, detail="Provider not found")
     try:
