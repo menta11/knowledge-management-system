@@ -6,14 +6,21 @@ import { aiApi } from '../../api/ai';
 import { documentsApi } from '../../api/documents';
 import type { KnowledgeEdge, DocumentVersion, GraphNode } from '../../types';
 import CreateEdgeModal from '../graph/CreateEdgeModal';
+import CommentsTab from './CommentsTab';
+import ShareTab from './ShareTab';
+import { useAuthStore } from '../../store/authStore';
 
 interface EditorSidePanelProps {
   documentId: string;
+  documentOwnerId?: string;
+  sharedPermission?: string | null;
 }
 
 const TABS = [
   { key: 'ai', label: '🤖 AI', emoji: '' },
   { key: 'relations', label: '🔗 关联', emoji: '' },
+  { key: 'comments', label: '💬 评论', emoji: '' },
+  { key: 'shares', label: '👥 分享', emoji: '' },
   { key: 'versions', label: '📜 版本', emoji: '' },
 ];
 
@@ -25,9 +32,10 @@ const RELATION_TYPE_LABELS: Record<string, string> = {
   supports: '支持',
 };
 
-export default function EditorSidePanel({ documentId }: EditorSidePanelProps) {
+export default function EditorSidePanel({ documentId, documentOwnerId, sharedPermission }: EditorSidePanelProps) {
   const [activeTab, setActiveTab] = useState('relations');
   const { message: messageApi } = App.useApp();
+  const { user: currentUser } = useAuthStore();
 
   return (
     <div style={{
@@ -36,13 +44,13 @@ export default function EditorSidePanel({ documentId }: EditorSidePanelProps) {
       background: 'var(--color-bg-panel)', flexShrink: 0,
     }}>
       {/* Tab 切换 */}
-      <div style={{ display: 'flex', borderBottom: '1px solid var(--color-border)' }}>
+      <div style={{ display: 'flex', borderBottom: '1px solid var(--color-border)', overflowX: 'auto' }}>
         {TABS.map((tab) => (
           <button
             key={tab.key}
             onClick={() => setActiveTab(tab.key)}
             style={{
-              flex: 1, padding: 10, textAlign: 'center', fontSize: 12,
+              flex: '0 0 auto', padding: '8px 6px', textAlign: 'center', fontSize: 10,
               cursor: 'pointer', border: 'none', background: 'none',
               color: activeTab === tab.key ? 'var(--color-primary)' : 'var(--color-text-muted)',
               borderBottom: activeTab === tab.key
@@ -60,6 +68,8 @@ export default function EditorSidePanel({ documentId }: EditorSidePanelProps) {
       <div style={{ flex: 1, overflowY: 'auto', padding: 16 }}>
         {activeTab === 'ai' && <AITab documentId={documentId} messageApi={messageApi} />}
         {activeTab === 'relations' && <RelationsTab documentId={documentId} messageApi={messageApi} />}
+        {activeTab === 'comments' && <CommentsTab documentId={documentId} documentOwnerId={documentOwnerId || ''} />}
+        {activeTab === 'shares' && <ShareTab documentId={documentId} canManage={currentUser?.id === documentOwnerId || sharedPermission === 'admin'} />}
         {activeTab === 'versions' && <VersionsTab documentId={documentId} messageApi={messageApi} />}
       </div>
     </div>
@@ -271,6 +281,7 @@ function VersionsTab({ documentId, messageApi }: { documentId: string; messageAp
                 {i === 0 && <span style={{ color: 'var(--color-success)', marginLeft: 6, fontWeight: 400 }}>当前</span>}
               </div>
               <div style={{ fontSize: 10, color: 'var(--color-text-muted)' }}>
+                {v.created_by_username && <span>👤 {v.created_by_username} · </span>}
                 {v.created_at ? new Date(v.created_at).toLocaleString('zh-CN') : ''}
               </div>
               {v.change_summary && (

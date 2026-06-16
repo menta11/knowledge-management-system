@@ -14,6 +14,8 @@ export interface Document {
   version: number;
   is_favorited: boolean;
   viewed_at: string | null;
+  shared_by_username: string | null;
+  shared_permission: 'view' | 'comment' | 'edit' | 'admin' | null;
   created_at: string | null;
   updated_at: string | null;
   tags: Tag[];
@@ -49,6 +51,7 @@ export interface DocumentVersion {
   content: string | null;
   change_summary: string | null;
   created_by: string | null;
+  created_by_username: string | null;
   created_at: string | null;
 }
 

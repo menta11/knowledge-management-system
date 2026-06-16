@@ -42,6 +42,24 @@ function formatTime(dateStr: string | null): string {
   return date.toLocaleDateString('zh-CN');
 }
 
+function sharedPermissionLabel(p: string): string {
+  const map: Record<string, string> = { view: '可查看', comment: '可评论', edit: '可编辑', admin: '完全控制' };
+  return map[p] || p;
+}
+
+function SharedBadge() {
+  return (
+    <span style={{
+      position: 'absolute', top: 0, right: 0,
+      fontSize: 10, color: '#fff', background: 'var(--color-primary)',
+      padding: '1px 7px', borderRadius: '0 10px 0 8px',
+      fontWeight: 600,
+    }}>
+      分享
+    </span>
+  );
+}
+
 export default function DocCard({
   document,
   viewMode = 'list',
@@ -58,6 +76,8 @@ export default function DocCard({
   };
 
   if (viewMode === 'grid') {
+    const isShared = !!document.shared_by_username;
+
     return (
       <Card
         hoverable
@@ -66,9 +86,12 @@ export default function DocCard({
           borderRadius: 'var(--radius-card)',
           border: '1px solid var(--color-border)',
           height: '100%',
+          position: 'relative',
+          overflow: 'hidden',
         }}
         styles={{ body: { padding: 16 } }}
       >
+        {isShared && <SharedBadge />}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8, height: '100%' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <div style={{
@@ -106,12 +129,19 @@ export default function DocCard({
           <div style={{ fontSize: 11, color: 'var(--color-text-muted)' }}>
             {formatTime(document.viewed_at)}
           </div>
+          {isShared && (
+            <div style={{ fontSize: 10, color: 'var(--color-text-muted)', borderTop: '1px solid var(--color-border)', paddingTop: 6 }}>
+              👤 来自 {document.shared_by_username} · {sharedPermissionLabel(document.shared_permission || 'view')}
+            </div>
+          )}
         </div>
       </Card>
     );
   }
 
   // 列表模式
+  const isShared = !!document.shared_by_username;
+
   return (
     <div
       onClick={() => onClick?.(document.id)}
@@ -125,6 +155,8 @@ export default function DocCard({
         cursor: 'pointer',
         transition: 'all 0.15s',
         background: 'var(--color-bg)',
+        position: 'relative',
+        overflow: 'hidden',
       }}
       onMouseEnter={(e) => {
         e.currentTarget.style.borderColor = 'var(--color-primary)';
@@ -135,6 +167,7 @@ export default function DocCard({
         e.currentTarget.style.boxShadow = 'none';
       }}
     >
+      {isShared && <SharedBadge />}
       {/* 文档类型图标 */}
       <div style={{
         width: 40, height: 40, borderRadius: 8,
@@ -164,13 +197,17 @@ export default function DocCard({
           overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
           marginTop: 2,
         }}>
-          {document.summary || document.content?.slice(0, 80) || '暂无内容'}
+          {isShared ? (
+            <span>👤 来自 {document.shared_by_username} · {sharedPermissionLabel(document.shared_permission || 'view')}</span>
+          ) : (
+            document.summary || document.content?.slice(0, 80) || '暂无内容'
+          )}
         </div>
       </div>
 
       {/* 标签 + 时间 + 收藏 */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexShrink: 0 }}>
-        {tags.length > 0 && (
+        {!isShared && tags.length > 0 && (
           <div style={{ display: 'flex', gap: 4 }}>
             {tags.slice(0, 2).map((tag, i) => (
               <TagPill key={i} name={tag.name} color={tag.color} />

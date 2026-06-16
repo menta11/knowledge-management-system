@@ -28,6 +28,12 @@ export default function DocumentEditor() {
 
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  // 权限控制
+  const sharedPerm = document?.shared_permission;
+  const isOwner = !sharedPerm;
+  const canEdit = isOwner || sharedPerm === 'edit' || sharedPerm === 'admin';
+  const isReadOnly = !canEdit;
+
   // 加载文档
   useEffect(() => {
     if (!id) return;
@@ -186,11 +192,31 @@ export default function DocumentEditor() {
             <CheckCircleOutlined />
             {saveStatusText}
           </span>
-          <Button size="small" icon={<DeleteOutlined />} onClick={handleDelete} style={{ borderRadius: 8 }}>
-            删除
-          </Button>
+          {isOwner && (
+            <Button size="small" icon={<DeleteOutlined />} onClick={handleDelete} style={{ borderRadius: 8 }}>
+              删除
+            </Button>
+          )}
         </div>
       </div>
+
+      {/* 权限提示横幅 */}
+      {document.shared_permission === 'view' && (
+        <div style={{
+          background: '#dbeafe', color: '#1e40af', padding: '8px 16px',
+          fontSize: 13, textAlign: 'center', borderBottom: '1px solid #bfdbfe',
+        }}>
+          👁️ 你对此文档只有<strong>查看</strong>权限，无法编辑或评论
+        </div>
+      )}
+      {document.shared_permission === 'comment' && (
+        <div style={{
+          background: '#d1fae5', color: '#065f46', padding: '8px 16px',
+          fontSize: 13, textAlign: 'center', borderBottom: '1px solid #a7f3d0',
+        }}>
+          💬 你对此文档有<strong>评论</strong>权限，无法编辑文档内容
+        </div>
+      )}
 
       {/* 编辑器布局 */}
       <div style={{ flex: 1, display: 'flex', overflow: 'hidden' }}>
@@ -200,11 +226,13 @@ export default function DocumentEditor() {
           <div style={{ padding: '28px 48px 0', flexShrink: 0 }}>
             <input
               value={document.title}
-              onChange={(e) => handleTitleChange(e.target.value)}
+              onChange={isReadOnly ? undefined : (e) => handleTitleChange(e.target.value)}
               placeholder="无标题文档"
+              readOnly={isReadOnly}
               style={{
                 border: 'none', outline: 'none', fontSize: 28, fontWeight: 700,
                 width: '100%', color: 'var(--color-text-primary)', background: 'transparent',
+                cursor: isReadOnly ? 'default' : 'text',
               }}
             />
             <div style={{
@@ -216,40 +244,43 @@ export default function DocumentEditor() {
                   key={tag.id}
                   name={tag.name}
                   color={tag.color}
-                  closable
-                  onClose={() => handleRemoveTag(tag.id)}
+                  closable={isOwner}
+                  onClose={isOwner ? () => handleRemoveTag(tag.id) : undefined}
                 />
               ))}
-              <button
-                onClick={() => setShowTagSelector(true)}
-                style={{
-                  padding: '3px 10px', borderRadius: 12, fontSize: 11,
-                  color: 'var(--color-text-muted)', border: '1px dashed var(--color-border)',
-                  cursor: 'pointer', background: 'none',
-                }}
-                onMouseEnter={(e) => {
-                  e.currentTarget.style.borderColor = 'var(--color-primary)';
-                  e.currentTarget.style.color = 'var(--color-primary)';
-                }}
-                onMouseLeave={(e) => {
-                  e.currentTarget.style.borderColor = 'var(--color-border)';
-                  e.currentTarget.style.color = 'var(--color-text-muted)';
-                }}
-              >
-                + 添加标签
-              </button>
+              {isOwner && (
+                <button
+                  onClick={() => setShowTagSelector(true)}
+                  style={{
+                    padding: '3px 10px', borderRadius: 12, fontSize: 11,
+                    color: 'var(--color-text-muted)', border: '1px dashed var(--color-border)',
+                    cursor: 'pointer', background: 'none',
+                  }}
+                  onMouseEnter={(e) => {
+                    e.currentTarget.style.borderColor = 'var(--color-primary)';
+                    e.currentTarget.style.color = 'var(--color-primary)';
+                  }}
+                  onMouseLeave={(e) => {
+                    e.currentTarget.style.borderColor = 'var(--color-border)';
+                    e.currentTarget.style.color = 'var(--color-text-muted)';
+                  }}
+                >
+                  + 添加标签
+                </button>
+              )}
             </div>
           </div>
 
           {/* Tiptap 编辑器 */}
           <TiptapEditor
             content={document.content || ''}
-            onUpdate={handleContentUpdate}
+            onUpdate={isReadOnly ? undefined : handleContentUpdate}
+            readOnly={isReadOnly}
           />
         </div>
 
         {/* 右侧面板 */}
-        {id && <EditorSidePanel documentId={id} />}
+        {id && <EditorSidePanel documentId={id} documentOwnerId={document?.owner_id} sharedPermission={document?.shared_permission} />}
       </div>
 
       {/* 标签选择器 Modal */}

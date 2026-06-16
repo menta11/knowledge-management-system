@@ -120,19 +120,18 @@ knowledge-management-system/
 
 ## 当前状态
 
-**后端：** 13 张表 + ~50 端点 + JWT 双 Token + 全文搜索 + 语义搜索（pgvector）+ AI Provider 适配器（6 种类型）+ 文档导入（7 种格式解析器）
+**后端：** 13 张表 + ~50 端点 + JWT 双 Token + 全文搜索 + 语义搜索（pgvector）+ AI Provider 适配器（6 种类型）+ 文档导入（7 种格式解析器）+ 协作权限校验（8 端点）
 
-**前端：** 路由 + 布局 + 9 个业务页 + AI 对话面板 + 知识图谱 + 暗色模式 + 文档编辑器（Tiptap）
+**前端：** 路由 + 布局 + 9 个业务页 + AI 对话面板 + 知识图谱 + 暗色模式 + 文档编辑器（Tiptap）+ 分享管理 + 嵌套评论 + 权限横幅 + DocCard 分享标记
 
-**测试：** 后端 248 passed + 23 skipped · 前端 109 passed + 7 skipped · E2E 14 passed
+**测试：** 后端 233 passed + 23 skipped · 前端 109 passed + 7 skipped · E2E 14 passed
 
-> 协作模块测试待编写，协作前端 UI 待补。完整历史见 [docs/reference/changelog.md](docs/reference/changelog.md)。
+> 协作模块测试待编写。完整历史见 [docs/reference/changelog.md](docs/reference/changelog.md)。
 
 ## 待实现功能
 
 - **SSE 流式对话**：`chat_stream` 接口已就绪，需新增 SSE 端点 + 前端 EventSource 接收
 - **Redis 缓存集成**
-- **分享与评论功能**：文档分享 Modal + 评论组件（前端 API 已就绪，UI 待补）
 - **密码复杂度校验**：`RegisterRequest` / `ChangePasswordRequest` 无校验（≥ 8 位 + 大小写 + 数字 + 特殊字符）
 - **用户名格式校验**：`RegisterRequest` 无校验（3-50 字符 + 字母数字下划线）
 - **refresh Token 轮转**：当前无 Token 轮转/黑名单机制

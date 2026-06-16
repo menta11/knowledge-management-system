@@ -1,6 +1,6 @@
 import uuid
 
-from sqlalchemy import func, select, text
+from sqlalchemy import func, or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload
 
@@ -16,9 +16,26 @@ async def fulltext_search(
     page_size: int = 20,
     content_type: str | None = None,
 ) -> tuple[list[Document], int]:
+    from app.models.collaboration import DocumentShare
+
+    shared_subq = (
+        select(DocumentShare.document_id)
+        .where(
+            DocumentShare.shared_with == user_id,
+            or_(
+                DocumentShare.expires_at.is_(None),
+                DocumentShare.expires_at > func.now(),
+            ),
+        )
+    )
+
     ts_query = func.plainto_tsquery("english", query_text)
     query = select(Document).where(
-        Document.owner_id == user_id,
+        or_(
+            Document.owner_id == user_id,
+            Document.is_public == True,  # noqa: E712
+            Document.id.in_(shared_subq),
+        ),
         func.to_tsvector("english", Document.title + " " + func.coalesce(Document.content, "")).op("@@")(ts_query),
     )
     if content_type:
@@ -76,9 +93,29 @@ async def get_suggestions(
     query_text: str,
     limit: int = 10,
 ) -> list[str]:
+    from app.models.collaboration import DocumentShare
+
+    shared_subq = (
+        select(DocumentShare.document_id)
+        .where(
+            DocumentShare.shared_with == user_id,
+            or_(
+                DocumentShare.expires_at.is_(None),
+                DocumentShare.expires_at > func.now(),
+            ),
+        )
+    )
+
     result = await db.execute(
         select(Document.title)
-        .where(Document.owner_id == user_id, Document.title.ilike(f"%{query_text}%"))
+        .where(
+            or_(
+                Document.owner_id == user_id,
+                Document.is_public == True,  # noqa: E712
+                Document.id.in_(shared_subq),
+            ),
+            Document.title.ilike(f"%{query_text}%"),
+        )
         .order_by(Document.updated_at.desc())
         .limit(limit)
     )
@@ -90,11 +127,32 @@ async def get_recent(
     user_id: uuid.UUID,
     limit: int = 20,
 ) -> list[Document]:
+    from app.models.collaboration import DocumentShare
+
+    # 可访问文档：自己的 + 通过分享获得且未过期的
+    shared_subq = (
+        select(DocumentShare.document_id)
+        .where(
+            DocumentShare.shared_with == user_id,
+            or_(
+                DocumentShare.expires_at.is_(None),
+                DocumentShare.expires_at > func.now(),
+            ),
+        )
+    )
+
     result = await db.execute(
         select(Document, DocumentView.viewed_at)
         .options(joinedload(Document.tags))
         .join(DocumentView, DocumentView.document_id == Document.id)
-        .where(DocumentView.user_id == user_id)
+        .where(
+            DocumentView.user_id == user_id,
+            or_(
+                Document.owner_id == user_id,
+                Document.is_public == True,  # noqa: E712
+                Document.id.in_(shared_subq),
+            ),
+        )
         .order_by(DocumentView.viewed_at.desc())
         .limit(limit)
     )

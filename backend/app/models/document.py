@@ -44,6 +44,8 @@ class DocumentVersion(Base):
     created_by = mapped_column(UUID(as_uuid=True), ForeignKey("users.id"))
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 
+    creator = relationship("User", foreign_keys=[created_by])
+
 
 class DocumentTag(Base):
     __tablename__ = "document_tags"

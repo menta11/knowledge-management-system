@@ -15,6 +15,7 @@ import EditorToolbar from './EditorToolbar';
 interface TiptapEditorProps {
   content: string;
   onUpdate?: (html: string) => void;
+  readOnly?: boolean;
 }
 
 // Tiptap 内容样式通过全局 CSS 注入
@@ -52,14 +53,14 @@ if (typeof document !== 'undefined' && !document.getElementById('tiptap-styles')
   document.head.appendChild(style);
 }
 
-export default function TiptapEditor({ content, onUpdate }: TiptapEditorProps) {
+export default function TiptapEditor({ content, onUpdate, readOnly }: TiptapEditorProps) {
   const editor = useEditor({
     extensions: [
       StarterKit.configure({
         heading: { levels: [1, 2, 3] },
       }),
       Placeholder.configure({
-        placeholder: '开始输入内容...',
+        placeholder: readOnly ? '' : '开始输入内容...',
       }),
       Link.configure({
         openOnClick: false,
@@ -73,7 +74,8 @@ export default function TiptapEditor({ content, onUpdate }: TiptapEditorProps) {
       TaskItem.configure({ nested: true }),
     ],
     content,
-    onUpdate: ({ editor }) => {
+    editable: !readOnly,
+    onUpdate: readOnly ? undefined : ({ editor }) => {
       onUpdate?.(editor.getHTML());
     },
     editorProps: {
@@ -92,7 +94,7 @@ export default function TiptapEditor({ content, onUpdate }: TiptapEditorProps) {
 
   return (
     <>
-      <EditorToolbar editor={editor} />
+      {!readOnly && <EditorToolbar editor={editor} />}
       <div style={{ flex: 1, padding: '24px 48px', overflowY: 'auto', lineHeight: 1.8 }}>
         <EditorContent editor={editor} />
       </div>

@@ -59,6 +59,8 @@ async def list_docs(
             version=d.version,
             is_favorited=getattr(d, "_is_favorited", False),
             viewed_at=getattr(d, "viewed_at", None),
+            shared_by_username=getattr(d, "_shared_by_username", None),
+            shared_permission=getattr(d, "_shared_permission", None),
             created_at=d.created_at,
             updated_at=d.updated_at,
         )
@@ -178,14 +180,53 @@ async def get_doc(
     doc = await document_service.get_document(db, doc_id)
     if not doc:
         raise HTTPException(status_code=404, detail="文档不存在")
-    if doc.owner_id != current_user.id and not doc.is_public:
+    # 所有者 / 公开 / 已分享 可访问
+    from app.services.collaboration_service import _check_document_accessible, _get_share_permission
+    if await _check_document_accessible(db, doc_id, current_user.id) is None:
         raise HTTPException(status_code=404, detail="文档不存在")
-    # 记录浏览（仅在用户是文档所有者时）
+
+    # 注入分享信息（供前端判断权限）
+    if doc.owner_id != current_user.id:
+        perm = await _get_share_permission(db, doc_id, current_user.id)
+        doc._shared_permission = perm
+        # 获取分享人用户名
+        from app.models.collaboration import DocumentShare
+        from app.models.user import User
+        share_result = await db.execute(
+            select(User.username)
+            .join(DocumentShare, DocumentShare.shared_by == User.id)
+            .where(
+                DocumentShare.document_id == doc_id,
+                DocumentShare.shared_with == current_user.id,
+            )
+        )
+        username = share_result.scalar_one_or_none()
+        doc._shared_by_username = username
+
+    # 记录浏览
     await document_service.record_view(db, current_user.id, doc_id)
     # 读取浏览时间，写入临时属性
     view = await db.get(DocumentView, (current_user.id, doc_id))
     doc.viewed_at = view.viewed_at if view else None
-    return doc
+
+    return DocumentResponse(
+        id=doc.id,
+        owner_id=doc.owner_id,
+        title=doc.title,
+        content=doc.content,
+        content_type=doc.content_type,
+        summary=doc.summary,
+        parent_id=doc.parent_id,
+        is_public=doc.is_public,
+        version=doc.version,
+        is_favorited=False,  # 单个文档查询不加载收藏状态，前端可自行判断
+        viewed_at=doc.viewed_at,
+        shared_by_username=getattr(doc, "_shared_by_username", None),
+        shared_permission=getattr(doc, "_shared_permission", None),
+        created_at=doc.created_at,
+        updated_at=doc.updated_at,
+        tags=doc.tags or [],
+    )
 
 
 @router.put("/{doc_id}", response_model=DocumentResponse)
@@ -196,9 +237,19 @@ async def update_doc(
     db: AsyncSession = Depends(get_db),
 ):
     doc = await document_service.get_document(db, doc_id)
-    if not doc or doc.owner_id != current_user.id:
+    if not doc:
         raise HTTPException(status_code=404, detail="Document not found")
-    return await document_service.update_document(db, doc, data.model_dump(exclude_unset=True))
+
+    # 所有者可直接编辑；非所有者需有 edit/admin 分享权限
+    from app.services.collaboration_service import _check_document_accessible, _get_share_permission
+    if doc.owner_id != current_user.id:
+        if await _check_document_accessible(db, doc_id, current_user.id) is None:
+            raise HTTPException(status_code=404, detail="Document not found")
+        perm = await _get_share_permission(db, doc_id, current_user.id)
+        if perm not in ("edit", "admin"):
+            raise HTTPException(status_code=403, detail="无权编辑此文档")
+
+    return await document_service.update_document(db, doc, data.model_dump(exclude_unset=True), current_user.id)
 
 
 @router.delete("/{doc_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -219,7 +270,21 @@ async def list_versions(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    return await document_service.get_versions(db, doc_id)
+    versions = await document_service.get_versions(db, doc_id)
+    return [
+        VersionResponse(
+            id=v.id,
+            document_id=v.document_id,
+            version_number=v.version_number,
+            title=v.title,
+            content=v.content,
+            change_summary=v.change_summary,
+            created_by=v.created_by,
+            created_by_username=v.creator.username if v.creator else None,
+            created_at=v.created_at,
+        )
+        for v in versions
+    ]
 
 
 @router.get("/{doc_id}/versions/{version_num}", response_model=VersionResponse)
@@ -247,14 +312,16 @@ async def toggle_favorite(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    # 检查文档是否存在
+    # 检查文档是否存在且可访问
     doc = await document_service.get_document(db, doc_id)
     if not doc:
         raise HTTPException(status_code=404, detail="文档不存在")
 
-    # 非所有者只能收藏公开文档
+    # 非所有者只能收藏公开文档或已分享的文档
     if doc.owner_id != current_user.id and not doc.is_public:
-        raise HTTPException(status_code=403, detail="无权收藏此文档")
+        from app.services.collaboration_service import _check_document_accessible
+        if await _check_document_accessible(db, doc_id, current_user.id) is None:
+            raise HTTPException(status_code=403, detail="无权收藏此文档")
 
     result = await db.execute(
         select(Favorite).where(Favorite.user_id == current_user.id, Favorite.document_id == doc_id)

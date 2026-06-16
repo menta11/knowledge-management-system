@@ -4,6 +4,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload
 
+from app.models.collaboration import DocumentShare
 from app.models.document import Document, DocumentTag, DocumentVersion, DocumentView, Favorite
 from app.models.tag import Tag
 
@@ -20,7 +21,23 @@ async def list_documents(
     sort_by: str = "created_at",
     order: str = "desc",
 ) -> tuple[list[Document], int]:
-    query = select(Document).where(Document.owner_id == owner_id)
+    # 自有文档 或 分享给我的文档（未过期）
+    shared_subq = (
+        select(DocumentShare.document_id)
+        .where(
+            DocumentShare.shared_with == owner_id,
+            or_(
+                DocumentShare.expires_at.is_(None),
+                DocumentShare.expires_at > func.now(),
+            ),
+        )
+    )
+    query = select(Document).where(
+        or_(
+            Document.owner_id == owner_id,
+            Document.id.in_(shared_subq),
+        )
+    )
     if content_type:
         query = query.where(Document.content_type == content_type)
     if search:
@@ -70,6 +87,34 @@ async def list_documents(
         for doc in docs:
             doc.viewed_at = view_map.get(doc.id)
 
+        # 批量查询分享信息（非自有文档才需要）
+        shared_doc_ids = [d.id for d in docs if d.owner_id != owner_id]
+        if shared_doc_ids:
+            from app.models.user import User
+
+            share_result = await db.execute(
+                select(
+                    DocumentShare.document_id,
+                    DocumentShare.permission,
+                    User.username,
+                )
+                .join(User, DocumentShare.shared_by == User.id)
+                .where(
+                    DocumentShare.document_id.in_(shared_doc_ids),
+                    DocumentShare.shared_with == owner_id,
+                    or_(
+                        DocumentShare.expires_at.is_(None),
+                        DocumentShare.expires_at > func.now(),
+                    ),
+                )
+            )
+            share_map = {row[0]: (row[1], row[2]) for row in share_result.all()}
+            for doc in docs:
+                info = share_map.get(doc.id)
+                if info:
+                    doc._shared_permission = info[0]
+                    doc._shared_by_username = info[1]
+
     return docs, total
 
 
@@ -100,7 +145,7 @@ async def get_document(db: AsyncSession, doc_id: uuid.UUID) -> Document | None:
     return result.unique().scalar_one_or_none()
 
 
-async def update_document(db: AsyncSession, doc: Document, data: dict) -> Document:
+async def update_document(db: AsyncSession, doc: Document, data: dict, editor_id: uuid.UUID | None = None) -> Document:
     old_content, old_title = doc.content, doc.title
     for key, value in data.items():
         if value is not None:
@@ -111,7 +156,7 @@ async def update_document(db: AsyncSession, doc: Document, data: dict) -> Docume
         version_number=doc.version - 1,
         title=old_title,
         content=old_content,
-        created_by=doc.owner_id,
+        created_by=editor_id or doc.owner_id,
     )
     db.add(version)
     await db.commit()
@@ -159,10 +204,11 @@ async def soft_delete_document(db: AsyncSession, doc: Document) -> None:
 async def get_versions(db: AsyncSession, doc_id: uuid.UUID) -> list[DocumentVersion]:
     result = await db.execute(
         select(DocumentVersion)
+        .options(joinedload(DocumentVersion.creator))
         .where(DocumentVersion.document_id == doc_id)
         .order_by(DocumentVersion.version_number.desc())
     )
-    return result.scalars().all()
+    return result.unique().scalars().all()
 
 
 async def record_view(db: AsyncSession, user_id: uuid.UUID, doc_id: uuid.UUID) -> None:

@@ -37,6 +37,8 @@ class DocumentResponse(BaseModel):
     version: int
     is_favorited: bool = False
     viewed_at: datetime | None = None
+    shared_by_username: str | None = None
+    shared_permission: str | None = None
     created_at: datetime | None = None
     updated_at: datetime | None = None
     tags: list[TagResponse] = []
@@ -59,6 +61,7 @@ class VersionResponse(BaseModel):
     content: str | None = None
     change_summary: str | None = None
     created_by: uuid.UUID | None = None
+    created_by_username: str | None = None
     created_at: datetime | None = None
 
     model_config = {"from_attributes": True}

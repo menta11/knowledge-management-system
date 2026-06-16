@@ -6,6 +6,7 @@ import type {
   Comment,
   CommentCreate,
   CommentUpdate,
+  UserSearchResult,
   DocumentListResponse,
 } from '../types';
 
@@ -29,6 +30,11 @@ export const collaborationApi = {
 
   sharedWithMe(params?: { page?: number; page_size?: number }): Promise<DocumentListResponse> {
     return apiClient.get('/collaboration/shares/shared-with-me', { params }).then((res) => res.data);
+  },
+
+  // 用户搜索
+  searchUsers(q: string, limit?: number): Promise<UserSearchResult[]> {
+    return apiClient.get('/auth/users/search', { params: { q, limit: limit || 10 } }).then((res) => res.data);
   },
 
   // 评论

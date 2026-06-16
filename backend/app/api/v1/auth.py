@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -13,7 +13,7 @@ from app.core.security import (
 )
 from app.models.user import User
 from app.schemas.auth import ChangePasswordRequest, LoginRequest, RefreshRequest, RegisterRequest, TokenResponse
-from app.schemas.user import UserResponse, UserUpdateRequest
+from app.schemas.user import UserResponse, UserSearchResult, UserUpdateRequest
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -109,3 +109,23 @@ async def change_password(
     current_user.hashed_password = get_password_hash(req.new_password)
     await db.commit()
     return {"detail": "密码修改成功"}
+
+
+@router.get("/users/search", response_model=list[UserSearchResult])
+async def search_users(
+    q: str = Query(min_length=1, description="搜索关键词（用户名或邮箱前缀）"),
+    limit: int = Query(default=10, ge=1, le=50),
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """搜索用户（仅返回公开信息：id、用户名、头像）。用于分享弹窗中选择用户。"""
+    result = await db.execute(
+        select(User)
+        .where(
+            User.username.ilike(f"{q}%") | User.email.ilike(f"{q}%"),
+            User.id != current_user.id,
+            User.is_active == True,  # noqa: E712
+        )
+        .limit(limit)
+    )
+    return result.scalars().all()

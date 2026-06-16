@@ -19,6 +19,8 @@ class DocumentShare(Base):
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 
     document = relationship("Document", backref="shares")
+    shared_by_user = relationship("User", foreign_keys=[shared_by], backref="shares_made")
+    shared_with_user = relationship("User", foreign_keys=[shared_with], backref="shares_received")
 
 
 class Comment(Base):
@@ -30,7 +32,7 @@ class Comment(Base):
     parent_id = mapped_column(UUID(as_uuid=True), ForeignKey("comments.id"), nullable=True)
     content = Column(Text, nullable=False)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
-    updated_at = Column(DateTime(timezone=True), onupdate=func.now())
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 
     document = relationship("Document", backref="comments")
     user = relationship("User", backref="comments")

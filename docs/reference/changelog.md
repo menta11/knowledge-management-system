@@ -32,8 +32,46 @@
 | 2026-06-15 | 标签全局共享 → 用户间互相可见/修改 | 加 `owner_id` FK + `(name, owner_id)` 复合唯一 |
 | 2026-06-15 | 图谱边重复创建 | 改为三重唯一（source+target+relation_type） |
 | 2026-06-15 | 设置页 Provider 启用互斥未生效 | 启用一个时自动禁用其他所有 |
+| 2026-06-16 | 协作模块全部端点无权限校验 | 8 个分享/评论端点补全所有权 + 访问控制 + 过期过滤 |
+| 2026-06-16 | ORM 返回给 Pydantic `from_attributes` 触发懒加载 → MissingGreenlet | service 层返回纯 dict（手动构造字段），不走 from_attributes |
 
 ## 详细历史
+
+<details>
+<summary>2026-06-16 · 协作模块后端修复 + 前端 UI</summary>
+
+### 后端安全修复
+- 分享端点权限校验：share_document / get_document_shares / update_share / delete_share 补全所有权检查
+- 评论端点权限校验：访问控制 + 过期分享过滤 + 仅作者编辑 + 作者/文档所有者删除
+- 子评论级联：删除父评论时子评论 parent_id 置 NULL
+- ShareCreate/ShareUpdate permission 字段改为 Literal 类型
+- Comment.updated_at 添加 server_default
+- 禁止分享给自己
+
+### 后端 API 增强
+- CommentResponse 新增 user 嵌套字段（CommentUserResponse）
+- ShareResponse 新增 document_title / shared_by_username / shared_with_username
+- 新增 GET /auth/users/search 用户搜索端点
+- GET /documents + GET /documents/{id} 融合分享文档 + shared_permission / shared_by_username 字段
+- 全文搜索/最近访问/自动补全均纳入分享文档范围，撤销分享后自动过滤
+
+### 前端
+- EditorSidePanel 新增 💬评论 和 👥分享 Tab
+- CommentsTab：嵌套评论列表 + 新建/回复/编辑/删除 + 行内操作
+- ShareTab：分享列表 + 搜索用户 + 权限选择 + 过期时间 + 撤销
+- DocCard 分享标记：右上角"分享"角标 + 底部 👤 来自 xxx · 权限
+- 编辑器权限横幅：👁️ 仅查看 / 💬 仅评论 / 可编辑三种模式
+- TiptapEditor 支持 readOnly 模式，无权限时隐藏工具栏/删除/标签管理
+- 版本 Tab 显示实际修改人（created_by_username）
+
+### 修复
+- ORM 懒加载 MissingGreenlet：service 层返回纯 dict，不走 from_attributes
+- 被分享非 admin 用户不能分享/查看分享列表，后端+前端双重保护
+- 只读权限不能评论（后端 check + 前端无输入框）
+- 编辑权限可保存文档（PUT /documents 放权给 edit/admin 分享者）
+- 版本记录 created_by 从 doc.owner_id 改为实际操作用户
+
+</details>
 
 <details>
 <summary>2026-06-16 · 搜索模块前后端测试</summary>
