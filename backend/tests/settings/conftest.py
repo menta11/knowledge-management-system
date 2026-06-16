@@ -121,3 +121,26 @@ def patch_create_provider(monkeypatch, mock_adapter: MockProviderAdapter):
         _mock_create,
     )
     return mock_adapter
+
+
+# ── 用户隔离测试 fixture ────────────────────────────────────────────
+
+
+@pytest.fixture
+async def second_auth_headers(client: AsyncClient) -> dict:
+    """第二个测试用户"""
+    await client.post("/api/v1/auth/register", json={
+        "username": "settings_tester_2",
+        "email": "settings_tester_2@test.com",
+        "password": "Test@123456",
+    })
+    resp = await client.post("/api/v1/auth/login", json={
+        "username": "settings_tester_2", "password": "Test@123456",
+    })
+    return {"Authorization": f"Bearer {resp.json()['access_token']}"}
+
+
+@pytest.fixture
+async def other_user_provider(client: AsyncClient, second_auth_headers: dict) -> dict:
+    """属于第二个用户的 Provider，用于用户隔离测试"""
+    return await _create_provider(client, second_auth_headers, "Other User Provider")

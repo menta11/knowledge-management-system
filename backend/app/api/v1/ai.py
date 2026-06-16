@@ -58,7 +58,12 @@ async def delete_conversation(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    result = await db.execute(select(AIConversation).where(AIConversation.id == conv_id))
+    result = await db.execute(
+        select(AIConversation).where(
+            AIConversation.id == conv_id,
+            AIConversation.user_id == current_user.id,
+        )
+    )
     conv = result.scalar_one_or_none()
     if not conv:
         raise HTTPException(status_code=404, detail="Conversation not found")
@@ -71,7 +76,12 @@ async def get_messages(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    result = await db.execute(select(AIConversation).where(AIConversation.id == conv_id))
+    result = await db.execute(
+        select(AIConversation).where(
+            AIConversation.id == conv_id,
+            AIConversation.user_id == current_user.id,
+        )
+    )
     if not result.scalar_one_or_none():
         raise HTTPException(status_code=404, detail="Conversation not found")
     return await ai_service.get_messages(db, conv_id)
@@ -84,7 +94,12 @@ async def send_message(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    result = await db.execute(select(AIConversation).where(AIConversation.id == conv_id))
+    result = await db.execute(
+        select(AIConversation).where(
+            AIConversation.id == conv_id,
+            AIConversation.user_id == current_user.id,
+        )
+    )
     conv = result.scalar_one_or_none()
     if not conv:
         raise HTTPException(status_code=404, detail="Conversation not found")
@@ -106,7 +121,12 @@ async def save_messages(
     db: AsyncSession = Depends(get_db),
 ):
     """批量保存消息到对话（不调用 AI），用于快捷操作结果的持久化。"""
-    result = await db.execute(select(AIConversation).where(AIConversation.id == conv_id))
+    result = await db.execute(
+        select(AIConversation).where(
+            AIConversation.id == conv_id,
+            AIConversation.user_id == current_user.id,
+        )
+    )
     conv = result.scalar_one_or_none()
     if not conv:
         raise HTTPException(status_code=404, detail="Conversation not found")

@@ -408,6 +408,81 @@ class TestFetchModels:
 
 
 # ══════════════════════════════════════════════════════════════════════
+# 用户隔离测试
+# ══════════════════════════════════════════════════════════════════════
+
+
+class TestUserIsolation:
+    """验证 AI Provider 配置按用户隔离"""
+
+    async def test_list_providers_user_isolation(
+        self, client: AsyncClient, auth_headers: dict,
+        sample_provider: dict, other_user_provider: dict,
+    ):
+        """用户 A 只能看到自己的 Provider，看不到用户 B 的 — P0"""
+        resp = await client.get("/api/v1/settings/ai/providers", headers=auth_headers)
+        assert resp.status_code == 200
+        provider_ids = [p["id"] for p in resp.json()]
+        assert sample_provider["id"] in provider_ids
+        assert other_user_provider["id"] not in provider_ids
+
+    async def test_second_user_sees_only_own_provider(
+        self, client: AsyncClient, second_auth_headers: dict,
+        sample_provider: dict, other_user_provider: dict,
+    ):
+        """用户 B 只能看到自己的 Provider — P0"""
+        resp = await client.get("/api/v1/settings/ai/providers", headers=second_auth_headers)
+        assert resp.status_code == 200
+        provider_ids = [p["id"] for p in resp.json()]
+        assert other_user_provider["id"] in provider_ids
+        assert sample_provider["id"] not in provider_ids
+
+    async def test_cannot_update_other_user_provider(
+        self, client: AsyncClient, auth_headers: dict,
+        other_user_provider: dict,
+    ):
+        """用户 A 不能更新用户 B 的 Provider → 404 — P0"""
+        pid = other_user_provider["id"]
+        resp = await client.put(f"/api/v1/settings/ai/providers/{pid}", json={
+            "name": "Hacked",
+        }, headers=auth_headers)
+        assert resp.status_code == 404
+        assert "Provider not found" in resp.json()["detail"]
+
+    async def test_cannot_delete_other_user_provider(
+        self, client: AsyncClient, auth_headers: dict,
+        other_user_provider: dict,
+    ):
+        """用户 A 不能删除用户 B 的 Provider → 404 — P0"""
+        pid = other_user_provider["id"]
+        resp = await client.delete(
+            f"/api/v1/settings/ai/providers/{pid}", headers=auth_headers
+        )
+        assert resp.status_code == 404
+        assert "Provider not found" in resp.json()["detail"]
+
+    async def test_chat_mutual_exclusion_scoped_per_user(
+        self, client: AsyncClient, auth_headers: dict,
+        second_auth_headers: dict,
+        sample_provider: dict, other_user_provider: dict,
+    ):
+        """Chat 互斥仅影响同一用户，不影响其他用户的 Provider — P1"""
+        # 用户 A 启用 sample_provider 的 Chat
+        resp = await client.put(
+            f"/api/v1/settings/ai/providers/{sample_provider['id']}", json={
+                "is_chat_enabled": True,
+            }, headers=auth_headers
+        )
+        assert resp.status_code == 200
+
+        # 用户 B 的 Provider 不应受影响
+        resp_b = await client.get("/api/v1/settings/ai/providers", headers=second_auth_headers)
+        b_provider = next(p for p in resp_b.json() if p["id"] == other_user_provider["id"])
+        # other_user_provider 的 is_chat_enabled 保持其创建时的状态（默认 True）
+        assert b_provider["is_chat_enabled"] is True
+
+
+# ══════════════════════════════════════════════════════════════════════
 # SKIP 用例
 # ══════════════════════════════════════════════════════════════════════
 

@@ -4,6 +4,8 @@
 并提供对话级和全局的 provider 解析逻辑。
 """
 
+import uuid
+
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -61,15 +63,18 @@ def create_provider(provider_orm: AIProvider) -> BaseAIProvider:
     )
 
 
-async def get_default_provider(db: AsyncSession) -> AIProvider:
-    """获取第一个启用 Chat 的 provider。
+async def get_default_provider(db: AsyncSession, user_id: uuid.UUID) -> AIProvider:
+    """获取当前用户第一个启用 Chat 的 provider。
 
     Raises:
         ProviderNotConfiguredError: 没有启用的 Chat provider
     """
     result = await db.execute(
         select(AIProvider)
-        .where(AIProvider.is_chat_enabled == True)  # noqa: E712
+        .where(
+            AIProvider.is_chat_enabled == True,  # noqa: E712
+            AIProvider.user_id == user_id,
+        )
         .order_by(AIProvider.created_at)
         .limit(1)
     )
@@ -88,31 +93,37 @@ async def get_provider_for_conversation(
     """
     if conv.provider_id:
         result = await db.execute(
-            select(AIProvider).where(AIProvider.id == conv.provider_id)
+            select(AIProvider).where(
+                AIProvider.id == conv.provider_id,
+                AIProvider.user_id == conv.user_id,
+            )
         )
         provider = result.scalar_one_or_none()
         if provider and provider.is_chat_enabled:
             return create_provider(provider)
     # 回退到默认 provider
-    provider = await get_default_provider(db)
+    provider = await get_default_provider(db, conv.user_id)
     return create_provider(provider)
 
 
-async def get_default_adapter(db: AsyncSession) -> BaseAIProvider:
+async def get_default_adapter(db: AsyncSession, user_id: uuid.UUID) -> BaseAIProvider:
     """获取默认 provider 的适配器实例，用于 AI action 函数。"""
-    provider = await get_default_provider(db)
+    provider = await get_default_provider(db, user_id)
     return create_provider(provider)
 
 
-async def get_embedding_adapter(db: AsyncSession) -> BaseAIProvider:
+async def get_embedding_adapter(db: AsyncSession, user_id: uuid.UUID) -> BaseAIProvider:
     """获取能生成 embedding 的适配器。
 
-    遍历所有启用 Embedding 的 provider，跳过不支持的类型（如 Anthropic），
+    遍历当前用户所有启用 Embedding 的 provider，跳过不支持的类型（如 Anthropic），
     优先选择配置了 default_embedding_model 的。找不到时抛出 ProviderNotConfiguredError。
     """
     result = await db.execute(
         select(AIProvider)
-        .where(AIProvider.is_embedding_enabled == True)  # noqa: E712
+        .where(
+            AIProvider.is_embedding_enabled == True,  # noqa: E712
+            AIProvider.user_id == user_id,
+        )
         .order_by(AIProvider.created_at)
     )
     providers = result.scalars().all()

@@ -215,7 +215,7 @@ async def summarize_document(db: AsyncSession, doc_id: uuid.UUID, user_id: uuid.
 
     from app.services.ai_providers import get_default_adapter
 
-    adapter = await get_default_adapter(db)
+    adapter = await get_default_adapter(db, user_id)
 
     messages = [
         {
@@ -248,7 +248,7 @@ async def generate_tags(db: AsyncSession, doc_id: uuid.UUID, user_id: uuid.UUID)
 
     from app.services.ai_providers import get_default_adapter
 
-    adapter = await get_default_adapter(db)
+    adapter = await get_default_adapter(db, user_id)
 
     # 加载当前用户的已有标签名列表，帮助 LLM 复用
     existing_tags_result = await db.execute(
@@ -327,7 +327,7 @@ async def compare_documents(db: AsyncSession, doc_id_a: uuid.UUID, doc_id_b: uui
 
     from app.services.ai_providers import get_default_adapter
 
-    adapter = await get_default_adapter(db)
+    adapter = await get_default_adapter(db, user_id)
 
     messages = [
         {
@@ -369,7 +369,7 @@ async def find_related(db: AsyncSession, doc_id: uuid.UUID, user_id: uuid.UUID) 
 
     from app.services.ai_providers import get_default_adapter
 
-    adapter = await get_default_adapter(db)
+    adapter = await get_default_adapter(db, user_id)
 
     # 构建其他文档的摘要目录
     catalog = "\n".join(
@@ -417,7 +417,7 @@ async def ask_about_document(db: AsyncSession, doc_id: uuid.UUID, question: str,
 
     from app.services.ai_providers import get_default_adapter
 
-    adapter = await get_default_adapter(db)
+    adapter = await get_default_adapter(db, user_id)
 
     context = (doc.content or "")[:MAX_CONTEXT_CHARS]
     messages = [

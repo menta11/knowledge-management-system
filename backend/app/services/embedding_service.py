@@ -37,7 +37,7 @@ async def generate_document_embedding(
         return None
 
     try:
-        adapter = await get_embedding_adapter(db)
+        adapter = await get_embedding_adapter(db, doc.owner_id)
         embedding = await adapter.generate_embedding(text)
         if not embedding:
             logger.warning("Provider 返回空 embedding: doc=%s", doc.id)
