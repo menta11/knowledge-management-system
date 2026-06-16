@@ -210,6 +210,43 @@ export const handlers = [
 
   // ─── 搜索 ──────────────────────────────────────
 
+  // 全文搜索
+  http.get(`${BASE}/search`, ({ request }) => {
+    const url = new URL(request.url);
+    const q = url.searchParams.get('q') || '';
+    const filtered = defaultDocs.filter(
+      d => d.title.toLowerCase().includes(q.toLowerCase()) || (d.content || '').toLowerCase().includes(q.toLowerCase())
+    );
+    return HttpResponse.json({
+      items: filtered,
+      total: filtered.length,
+      page: 1,
+      page_size: 20,
+    });
+  }),
+
+  // 语义搜索
+  http.post(`${BASE}/search/semantic`, async ({ request }) => {
+    const body = await request.json() as { query?: string };
+    // 简单模拟：标题含关键词的文档排前面
+    const q = (body.query || '').toLowerCase();
+    const results = [...defaultDocs]
+      .filter(d => d.title.toLowerCase().includes(q) || (d.content || '').toLowerCase().includes(q));
+    return HttpResponse.json(results);
+  }),
+
+  // 搜索建议/自动补全
+  http.get(`${BASE}/search/suggestions`, ({ request }) => {
+    const url = new URL(request.url);
+    const q = (url.searchParams.get('q') || '').toLowerCase();
+    const titles = defaultDocs
+      .map(d => d.title)
+      .filter(t => t.toLowerCase().includes(q))
+      .slice(0, 10);
+    return HttpResponse.json(titles);
+  }),
+
+  // 最近访问
   http.get(`${BASE}/search/recent`, () =>
     HttpResponse.json([
       defaultDocs[2],

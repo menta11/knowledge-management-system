@@ -352,7 +352,8 @@ AI 操作端点统一异常映射：`ProviderNotConfiguredError` → 503 / `Valu
 - ✅ AI 模块测试完成（27 用例：24 passed + 3 skipped，`tests/ai/`，2026-06-12）
 - ✅ 设置模块测试完成（21 用例：19 passed + 2 skipped，`tests/settings/`，2026-06-15）
 - ✅ 图谱模块测试完成（30 用例：27 passed + 3 skipped，`tests/graph/`，2026-06-16）
-- ⚠️ 其余 2 个模块测试待编写（collaboration/search）
+- ✅ 搜索模块测试完成（25 用例：23 passed + 2 skipped，`tests/search/`，2026-06-16）
+- ⚠️ 最后 1 个模块测试待编写（collaboration）
 
 **前端单元测试：**
 - ✅ 测试基础设施（Vitest + RTL + MSW + jsdom，`frontend/tests/`）
@@ -363,6 +364,7 @@ AI 操作端点统一异常映射：`ProviderNotConfiguredError` → 503 / `Valu
 - ✅ 收藏与最近页面测试完成（6 用例全部 passed，`tests/favorites/`，2026-06-12）
 - ✅ 设置页面测试完成（17 用例：15 passed + 2 skip，`tests/settings/`，2026-06-15）
 - ✅ 知识图谱页面测试完成（15 用例：12 passed + 3 skip，`tests/graph/`，2026-06-16）
+- ✅ 搜索模块测试完成（4 用例全部 passed，`tests/search/`，2026-06-16）
 
 **E2E 测试（Playwright）：**
 - ✅ 测试基础设施（Playwright + Chromium + POM 模式 + pg 直连 kms_test 清理，`frontend/e2e/`）
@@ -397,6 +399,10 @@ backend/tests/
     ├── conftest.py      # 图谱专属 fixture（auth_headers, second_user, connected_docs 等）
     ├── test_graph.py    # 7 端点 + 权限 + auto-relate（30 用例）
     └── 05-图谱模块.md   # 测试文档 v2.0
+└── search/                # 搜索模块（已完成，2026-06-16）
+    ├── conftest.py      # 搜索专属 fixture（auth_headers, second_user, fulltext_docs 等）
+    ├── test_search.py   # 全文搜索 + 语义 + 补全 + 最近访问（25 用例）
+    └── 07-搜索模块.md   # 测试文档 v2.0
 
 frontend/tests/
 ├── setup.ts             # 全局 setup（jest-dom + matchMedia + ResizeObserver mock + MSW）
@@ -431,6 +437,9 @@ frontend/tests/
     ├── KnowledgeGraph.test.tsx   # 图谱页面（7 用例 + 2 skip）
     ├── CreateEdgeModal.test.tsx  # 创建关联弹窗（2 用例）
     └── ManageEdgesModal.test.tsx # 管理关联弹窗（2 用例 + 1 skip）
+└── search/                 # 搜索 API（已完成，2026-06-16）
+    ├── 08-搜索.md         # 测试文档 v2.0（4 用例）
+    └── Search.test.tsx    # semantic + suggestions API 集成
 ```
 
 **运行测试：**
@@ -602,8 +611,8 @@ npx playwright test --headed         # 可视化浏览器
 - **用户名格式校验**：`RegisterRequest` 无校验（3-50 字符 + 字母数字下划线），待补 validator
 - ✅ ~~唯一冲突检查~~：`PUT /me` 修改 username/email 时唯一检查 + 409 已实现（2026-06-15）
 - **refresh Token 轮转**：当前无 Token 轮转/黑名单机制，旧 refresh_token 在有效期内仍可使用
-- **其余模块后端测试**：collaboration/search（参照 `tests/graph/` 模式）
-- **其余模块前端测试**：待规划（参照 `tests/graph/` 模式）
+- **其余模块后端测试**：collaboration（参照 `tests/search/` 模式）
+- **其余模块前端测试**：待规划
 
 ## 开发约定
 
@@ -612,4 +621,4 @@ npx playwright test --headed         # 可视化浏览器
 
 ---
 
-> 此文件随开发进度同步更新，最后更新：2026-06-16 图谱模块前后端测试完成（后端 210 passed + 21 skipped + 前端 105 passed + 7 skipped）
+> 此文件随开发进度同步更新，最后更新：2026-06-16 搜索模块前后端测试完成（后端 233 passed + 23 skipped + 前端 109 passed + 7 skipped）
