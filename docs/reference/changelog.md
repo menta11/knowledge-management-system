@@ -5,7 +5,7 @@
 | 模块 | 后端 | 后端测试 | 前端 | 前端测试 | E2E |
 |------|:---:|:---:|:---:|:---:|:---:|
 | 认证 | ✅ | ✅ 27用例 | ✅ | ✅ 15用例 | ✅ 14用例 |
-| 文档 | ✅ | ✅ 93用例 | ✅ | ✅ 30用例 | — |
+| 文档 | ✅ | ✅ 103用例 | ✅ | ✅ 30用例 | — |
 | 标签 | ✅ | ✅ 25用例 | ✅ | ✅ 13用例 | — |
 | AI | ✅ | ✅ 27用例 | ✅ | ✅ 14用例 | — |
 | 图谱 | ✅ | ✅ 30用例 | ✅ | ✅ 15用例 | — |
@@ -14,7 +14,7 @@
 | 设置 | ✅ | ✅ 26用例 | ✅ | ✅ 17用例 | — |
 | 收藏/最近 | ✅ | ✅（含文档模块） | ✅ | ✅ 6用例 | — |
 
-> 总计：后端 238 passed + 23 skipped · 前端 109 passed + 7 skipped · E2E 14 passed
+> 总计：后端 247 passed + 24 skipped · 前端 109 passed + 7 skipped · E2E 14 passed
 
 ## 关键修复记录
 
@@ -36,8 +36,29 @@
 | 2026-06-16 | AI 对话删除无所有权校验 → 可删任意用户对话 | `delete_conversation` / `get_messages` / `send_message` / `save_messages` 加所有权校验 |
 | 2026-06-16 | 协作模块全部端点无权限校验 | 8 个分享/评论端点补全所有权 + 访问控制 + 过期过滤 |
 | 2026-06-16 | ORM 返回给 Pydantic `from_attributes` 触发懒加载 → MissingGreenlet | service 层返回纯 dict（手动构造字段），不走 from_attributes |
+| 2026-06-16 | `soft_delete_document`（实为硬删除）仅清 `document_tags`，其余 6 类依赖（versions/shares/comments/favorites/views/edges）触发 FK 违反 500 | `hard_delete_document` 显式按序清理 7 类依赖 + 子文档 `parent_id` 置 NULL 提升为根 |
 
 ## 详细历史
+
+<details>
+<summary>2026-06-16 · 文档删除 FK 违反修复</summary>
+
+### 问题
+- 7 张表（`document_versions` / `document_shares` / `comments` / `favorites` / `document_views` / `knowledge_edges` / `documents.parent_id`）通过外键引用 `documents.id`，ORM 和迁移均未指定 `ondelete`，PG 默认 NO ACTION
+- `soft_delete_document`（实际硬删除）仅清理 `document_tags`，其余依赖存在时 `db.delete(doc)` 触发 `IntegrityError` 500
+- 被编辑过（99% 文档符合）、分享过、评论过、收藏过、浏览过、图谱中、有子文档 → 删除全部 500
+
+### 修复
+- 重命名为 `hard_delete_document`，明确语义
+- 按依赖顺序显式清理 6 类子记录：tags → versions → shares → comments → favorites → views → edges
+- 子文档 `parent_id` 置 NULL，提升为根节点（不级联删除子树）
+- 单 `commit()`，原子性保证
+
+### 测试
+- `TestDeleteDocument` 新增 7 个回归用例 + 1 个综合用例（覆盖每类依赖）
+- 文档模块总计 103 用例（96 passed + 7 skipped），原 93 用例（87 passed + 6 skipped）
+
+</details>
 
 <details>
 <summary>2026-06-16 · 协作模块后端修复 + 前端 UI</summary>

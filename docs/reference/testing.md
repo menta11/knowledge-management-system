@@ -7,7 +7,7 @@
 | 模块 | 用例数 | 状态 |
 |------|--------|------|
 | 认证 | 27（20 passed + 7 skipped） | ✅ `tests/auth/` |
-| 文档 | 93（87 passed + 6 skipped） | ✅ `tests/documents/` |
+| 文档 | 103（96 passed + 7 skipped） | ✅ `tests/documents/` |
 | 标签 | 25（22 passed + 3 skipped） | ✅ `tests/tags/` |
 | AI | 27（24 passed + 3 skipped） | ✅ `tests/ai/` |
 | 设置 | 26（24 passed + 2 skipped） | ✅ `tests/settings/` |
@@ -49,7 +49,7 @@ backend/tests/
 │   └── 01-认证模块.md        # 测试文档 v2.0
 ├── documents/               # 文档模块 ✅
 │   ├── conftest.py          # 文档专属 fixture
-│   ├── test_documents.py    # CRUD + 列表 + 版本 + 收藏 + 树状目录（44 用例）
+│   ├── test_documents.py    # CRUD + 列表 + 版本 + 收藏 + 树状目录 + 删除依赖清理（52 用例）
 │   ├── test_import.py       # 导入端点 + 标签筛选（10 用例）
 │   ├── test_parsers.py      # 全格式解析器（36 用例）
 │   └── 02-文档模块.md        # 测试文档 v2.0

@@ -123,11 +123,11 @@ knowledge-management-system/
 
 ## 当前状态
 
-**后端：** 13 张表 + ~50 端点 + JWT 双 Token + 全文搜索 + 语义搜索（pgvector）+ AI Provider 适配器（6 种类型，per-user 隔离）+ 文档导入（7 种格式解析器）+ 协作权限校验（8 端点）+ 对话所有权校验
+**后端：** 13 张表 + ~50 端点 + JWT 双 Token + 全文搜索 + 语义搜索（pgvector）+ AI Provider 适配器（6 种类型，per-user 隔离）+ 文档导入（7 种格式解析器）+ 协作权限校验（8 端点）+ 对话所有权校验 + 文档硬删除（7 类依赖清理 + 子文档提升为根）
 
 **前端：** 路由 + 布局 + 9 个业务页 + AI 对话面板 + 知识图谱 + 暗色模式 + 文档编辑器（Tiptap）+ 分享管理 + 嵌套评论 + 权限横幅 + DocCard 分享标记
 
-**测试：** 后端 238 passed + 23 skipped · 前端 109 passed + 7 skipped · E2E 14 passed
+**测试：** 后端 247 passed + 24 skipped · 前端 109 passed + 7 skipped · E2E 14 passed
 
 > 协作模块测试待编写。完整历史见 [docs/reference/changelog.md](docs/reference/changelog.md)。
 
