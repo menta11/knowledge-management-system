@@ -44,7 +44,7 @@ async def semantic_search(
     from app.services.ai_providers import ProviderNotConfiguredError, get_embedding_adapter
 
     try:
-        adapter = await get_embedding_adapter(db)
+        adapter = await get_embedding_adapter(db, user_id)
     except ProviderNotConfiguredError:
         return []
 

@@ -156,7 +156,7 @@ async def auto_relate_documents(db: AsyncSession, user_id: uuid.UUID) -> dict:
     # 2. 尝试获取 Chat adapter（用于 LLM 推断关系类型）
     adapter = None
     try:
-        adapter = await get_default_adapter(db)
+        adapter = await get_default_adapter(db, user_id)
     except ProviderNotConfiguredError:
         pass
 
