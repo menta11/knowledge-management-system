@@ -50,7 +50,10 @@ cd frontend
 npm run test                            # 全部（vitest run）
 npx vitest tests/<module>/ -v           # 单个模块
 
-# E2E 测试（需要前后端运行中，后端指向 kms_test）
+# E2E 测试（需要前后端运行中）
+#     启动后端前必须设置（PowerShell）：
+#       $env:APP_ENV = "testing"
+#       $env:DATABASE_URL = "postgresql+asyncpg://kms_user:kms_password@localhost:5432/kms_test"
 cd frontend
 npm run test:e2e                        # 全部
 npx playwright test e2e/<module>/ -v    # 单个模块

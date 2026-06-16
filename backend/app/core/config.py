@@ -6,6 +6,7 @@ class Settings(BaseSettings):
     VERSION: str = "1.0.0"
     API_V1_PREFIX: str = "/api/v1"
 
+    APP_ENV: str = "development"  # development | testing | production
     DATABASE_URL: str = "postgresql+asyncpg://kms_user:kms_password@localhost:5432/kms"
     REDIS_URL: str = "redis://localhost:6379/0"
 

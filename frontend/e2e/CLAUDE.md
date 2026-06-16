@@ -29,16 +29,20 @@ frontend/e2e/
 E2E 测试需要**三个服务运行**：
 
 1. **PostgreSQL** — `kms_test` 测试库存在
-2. **后端** — `DATABASE_URL` 指向 `kms_test`：
+2. **后端** — 必须设置 `APP_ENV=testing` + `DATABASE_URL` 指向 `kms_test`：
    ```bash
    # PowerShell
+   $env:APP_ENV = "testing"
    $env:DATABASE_URL = "postgresql+asyncpg://kms_user:kms_password@localhost:5432/kms_test"
    uvicorn app.main:app --reload --port 8000
 
    # bash
+   APP_ENV=testing \
    DATABASE_URL=postgresql+asyncpg://kms_user:kms_password@localhost:5432/kms_test \
      uvicorn app.main:app --reload --port 8000
    ```
+
+   > ⚠️ 后端启动时会校验 `APP_ENV` 与数据库名匹配。忘记设置 `APP_ENV=testing` 会导致测试失败（E2E fixture 会检测并报错）。
 3. **前端** — `cd frontend && npm run dev`
 
 ## 运行命令
