@@ -10,7 +10,7 @@
 | 文档 | 93（87 passed + 6 skipped） | ✅ `tests/documents/` |
 | 标签 | 25（22 passed + 3 skipped） | ✅ `tests/tags/` |
 | AI | 27（24 passed + 3 skipped） | ✅ `tests/ai/` |
-| 设置 | 21（19 passed + 2 skipped） | ✅ `tests/settings/` |
+| 设置 | 26（24 passed + 2 skipped） | ✅ `tests/settings/` |
 | 图谱 | 30（27 passed + 3 skipped） | ✅ `tests/graph/` |
 | 搜索 | 25（23 passed + 2 skipped） | ✅ `tests/search/` |
 | 协作 | ⚠️ 待编写 | — |
@@ -68,7 +68,7 @@ backend/tests/
 │   └── 05-图谱模块.md        # 测试文档 v2.0
 ├── settings/                # 设置模块 ✅
 │   ├── conftest.py          # 设置专属 fixture
-│   ├── test_settings.py     # Provider CRUD + 互斥 + 连接测试 + 模型获取（21 用例）
+│   ├── test_settings.py     # Provider CRUD + 互斥 + 连接测试 + 模型获取 + 用户隔离（26 用例）
 │   └── 06-设置模块.md        # 测试文档 v2.0
 └── search/                  # 搜索模块 ✅
     ├── conftest.py          # 搜索专属 fixture

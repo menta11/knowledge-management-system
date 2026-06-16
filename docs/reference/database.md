@@ -11,8 +11,8 @@
 | `document_tags` | 文档-标签关联（多对多） | document_id(FK), tag_id(FK) |
 | `favorites` | 用户收藏（多对多） | user_id(FK), document_id(FK) |
 | `knowledge_edges` | 知识图谱边 | id, source_id(FK→docs), target_id(FK→docs), relation_type(ENUM), weight, description |
-| `ai_providers` | AI 提供商配置 | id, name, provider_type, api_key(加密), base_url, is_enabled, default_model, temperature, max_tokens, extra_config(JSONB) |
-| `ai_provider_models` | 提供商可用模型 | id, provider_id(FK→ai_providers), model_id, display_name, model_type(ENUM), is_available |
+| `ai_providers` | AI 提供商配置（用户隔离） | id, user_id(FK→users), name, provider_type, api_key(加密), base_url, is_chat_enabled, is_embedding_enabled, default_model, default_embedding_model, temperature, max_tokens, extra_config(JSONB) |
+| `ai_provider_models` | 提供商可用模型（用户隔离） | id, provider_id(FK→ai_providers), user_id(FK→users), model_id, display_name, model_type(ENUM), is_available |
 | `ai_conversations` | AI对话会话 | id, user_id(FK→users), title, provider_id(FK→ai_providers), model_name |
 | `ai_messages` | AI对话消息 | id, conversation_id(FK), role(ENUM), content, tokens_used |
 | `document_shares` | 文档分享权限 | id, document_id(FK), shared_by(FK→users), shared_with(FK→users), permission(ENUM), expires_at, created_at |
@@ -32,6 +32,7 @@
 
 - 标签为 VARCHAR 动态字符串，由 AI 分析文档后自动生成，非 ENUM
 - 标签用户隔离：`tags.owner_id` + `(name, owner_id)` 复合唯一约束，不同用户可有同名标签
+- **AI Provider 用户隔离**：`ai_providers.user_id` + `ai_provider_models.user_id`，每个用户独立配置自己的 AI 提供商；Chat/Embedding 互斥仅限同用户范围内
 - documents.parent_id 自引用实现树状目录
 - documents.embedding 使用 pgvector 支持语义搜索（已安装 v0.8.2）
 - knowledge_edges 加权有向图实现知识关联

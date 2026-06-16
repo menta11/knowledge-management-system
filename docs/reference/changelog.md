@@ -11,10 +11,10 @@
 | 图谱 | ✅ | ✅ 30用例 | ✅ | ✅ 15用例 | — |
 | 搜索 | ✅ | ✅ 25用例 | ✅ | ✅ 4用例 | — |
 | 协作 | ✅ | ⚠️ 待编写 | ✅ | ⚠️ 待规划 | — |
-| 设置 | ✅ | ✅ 21用例 | ✅ | ✅ 17用例 | — |
+| 设置 | ✅ | ✅ 26用例 | ✅ | ✅ 17用例 | — |
 | 收藏/最近 | ✅ | ✅（含文档模块） | ✅ | ✅ 6用例 | — |
 
-> 总计：后端 248 passed + 23 skipped · 前端 109 passed + 7 skipped · E2E 14 passed
+> 总计：后端 238 passed + 23 skipped · 前端 109 passed + 7 skipped · E2E 14 passed
 
 ## 关键修复记录
 
@@ -32,6 +32,8 @@
 | 2026-06-15 | 标签全局共享 → 用户间互相可见/修改 | 加 `owner_id` FK + `(name, owner_id)` 复合唯一 |
 | 2026-06-15 | 图谱边重复创建 | 改为三重唯一（source+target+relation_type） |
 | 2026-06-15 | 设置页 Provider 启用互斥未生效 | 启用一个时自动禁用其他所有 |
+| 2026-06-16 | AI Provider 配置全局共享 → 用户间互相可见/修改 | `ai_providers.user_id` + `ai_provider_models.user_id` FK，全链路（model/schema/service/route/resolver）加 per-user 隔离 + 所有权校验 |
+| 2026-06-16 | AI 对话删除无所有权校验 → 可删任意用户对话 | `delete_conversation` / `get_messages` / `send_message` / `save_messages` 加所有权校验 |
 | 2026-06-16 | 协作模块全部端点无权限校验 | 8 个分享/评论端点补全所有权 + 访问控制 + 过期过滤 |
 | 2026-06-16 | ORM 返回给 Pydantic `from_attributes` 触发懒加载 → MissingGreenlet | service 层返回纯 dict（手动构造字段），不走 from_attributes |
 
@@ -70,6 +72,30 @@
 - 只读权限不能评论（后端 check + 前端无输入框）
 - 编辑权限可保存文档（PUT /documents 放权给 edit/admin 分享者）
 - 版本记录 created_by 从 doc.owner_id 改为实际操作用户
+
+</details>
+
+<details>
+<summary>2026-06-16 · AI Provider 用户级隔离 + 对话安全修复</summary>
+
+### AI Provider 用户隔离（Bug Fix）
+- **根因：** `AIProvider` / `AIProviderModel` 表无 `user_id` 列，导致一个用户配置的 AI 提供商被所有用户共享
+- 数据模型：两张表添加 `user_id FK → users` + `index` + `owner` relationship
+- 数据库迁移：`1899e489fbff` — 添加 nullable 列 → 回填 → NOT NULL → FK
+- Service 层：`settings_service` 所有操作限定当前用户，互斥逻辑仅影响同用户
+- Resolver 层：`get_default_provider` / `get_default_adapter` / `get_embedding_adapter` 新增 `user_id` 参数
+- Route 层：6 个 settings 端点注入 `current_user.id`；更新/删除/测试/获取模型加所有权校验
+- 调用链修复：`ai_service` / `search_service` / `embedding_service` / `graph_service` 全部透传 `user_id`
+
+### AI 对话安全修复
+- `DELETE /ai/conversations/{id}` 添加 `AIConversation.user_id` 所有权校验
+- `GET /ai/conversations/{id}/messages` 同上
+- `POST /ai/conversations/{id}/messages` 同上
+- `POST /ai/conversations/{id}/messages/batch` 同上
+
+### 测试
+- 新增 `TestUserIsolation` 类（5 用例）：用户 A 看不到用户 B 的 Provider / 不能更新 / 不能删除 / 互斥不跨用户
+- 设置模块总计 26 用例（24 passed + 2 skip）
 
 </details>
 

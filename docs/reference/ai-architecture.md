@@ -12,8 +12,11 @@
 ## Provider 工厂与解析
 
 - `create_provider(provider_orm)` — 根据 `provider_type` 查 `PROVIDER_MAP` 创建适配器
-- `get_provider_for_conversation(db, conv)` — 优先对话关联的 provider，回退到首个已启用
-- `get_default_adapter(db)` — 获取默认适配器（用于 AI action 函数）
+- `get_provider_for_conversation(db, conv)` — 优先对话关联的 provider（含所有权校验），回退到首个已启用
+- `get_default_adapter(db, user_id)` — 获取当前用户默认适配器（用于 AI action 函数）
+- `get_embedding_adapter(db, user_id)` — 获取当前用户 embedding 适配器
+
+> **用户隔离：** 所有 AI Provider 配置按用户隔离，resolver 函数需传入 `user_id` 以限定查询范围。Chat / Embedding 互斥逻辑仅在同一用户范围内生效。
 
 ## 上下文窗口
 
@@ -46,7 +49,7 @@
 
 ## AI 模型扩展流程
 
-设置页面 → AI 模型配置 → 添加新提供商 → 4步向导：选择类型 → 填写配置 → 测试连接 → 完成。启用任意 Provider 时自动禁用其他（互斥），始终保持仅一个活跃 Provider。
+设置页面 → AI 模型配置 → 添加新提供商 → 4步向导：选择类型 → 填写配置 → 测试连接 → 完成。每个用户独立配置自己的 AI 提供商，启用任意 Provider 时自动禁用同用户的其他 Provider（互斥），始终保持同一用户仅有一个活跃 Chat/Embedding Provider。
 
 支持 OpenAI / Anthropic / Google / DeepSeek / Ollama / OpenAI兼容 六种类型，无需改代码
 
