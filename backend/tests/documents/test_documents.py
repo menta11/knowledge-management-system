@@ -4,6 +4,7 @@ import uuid
 
 import pytest
 from httpx import AsyncClient
+from sqlalchemy.ext.asyncio import AsyncSession
 
 
 # ══════════════════════════════════════════════════════════════════════
@@ -256,8 +257,206 @@ class TestDeleteDocument:
         resp = await client.delete(f"/api/v1/documents/{owned_doc_id}", headers=auth_headers)
         assert resp.status_code == 404
 
+    # ── 7 类依赖清理（FK 约束回归测试） ────────────────────────────
 
-# ══════════════════════════════════════════════════════════════════════
+    async def test_delete_document_with_versions(
+        self, client: AsyncClient, auth_headers: dict, owned_doc_id: str
+    ):
+        """TC-DOC-024: 有版本历史 → 删除应清掉 document_versions"""
+        # 编辑一次产生 DocumentVersion
+        resp = await client.put(
+            f"/api/v1/documents/{owned_doc_id}",
+            json={"title": "已编辑标题"},
+            headers=auth_headers,
+        )
+        assert resp.status_code == 200
+
+        # 删除应成功 204（修复前会 500 — FK 违反）
+        resp = await client.delete(f"/api/v1/documents/{owned_doc_id}", headers=auth_headers)
+        assert resp.status_code == 204
+
+    async def test_delete_document_with_favorite(
+        self, client: AsyncClient, auth_headers: dict, favorited_doc_id: str
+    ):
+        """TC-DOC-025: 有收藏 → 删除应清掉 favorites"""
+        resp = await client.delete(f"/api/v1/documents/{favorited_doc_id}", headers=auth_headers)
+        assert resp.status_code == 204
+
+    async def test_delete_document_with_view(
+        self, client: AsyncClient, auth_headers: dict, owned_doc_id: str
+    ):
+        """TC-DOC-026: 有浏览记录 → 删除应清掉 document_views"""
+        # GET 触发 record_view
+        await client.get(f"/api/v1/documents/{owned_doc_id}", headers=auth_headers)
+
+        resp = await client.delete(f"/api/v1/documents/{owned_doc_id}", headers=auth_headers)
+        assert resp.status_code == 204
+
+    async def test_delete_document_with_share(
+        self, client: AsyncClient, auth_headers: dict, second_user: dict
+    ):
+        """TC-DOC-027: 有分享记录 → 删除应清掉 document_shares"""
+        # 先创建文档
+        create = await client.post("/api/v1/documents", json={
+            "title": "待分享的文档", "content_type": "note",
+        }, headers=auth_headers)
+        doc_id = create.json()["id"]
+
+        # 分享给 user2（需要后端未禁止分享给自己 — 此处是给 user2）
+        share_resp = await client.post("/api/v1/collaboration/shares", json={
+            "document_id": doc_id,
+            "shared_with": second_user["user_id"],
+            "permission": "view",
+        }, headers=auth_headers)
+        # 端点可能要求更多字段；若 422 则跳过（不在本测试范围）
+        if share_resp.status_code in (200, 201):
+            resp = await client.delete(f"/api/v1/documents/{doc_id}", headers=auth_headers)
+            assert resp.status_code == 204
+        else:
+            pytest.skip(f"分享端点前置条件不满足：{share_resp.status_code}")
+
+    async def test_delete_document_with_comment(
+        self, client: AsyncClient, auth_headers: dict, second_user: dict
+    ):
+        """TC-DOC-028: 有评论 → 删除应清掉 comments"""
+        # 创建文档
+        create = await client.post("/api/v1/documents", json={
+            "title": "待评论的文档", "content_type": "note",
+        }, headers=auth_headers)
+        doc_id = create.json()["id"]
+
+        # 用 user2 身份评论
+        comment_resp = await client.post(
+            f"/api/v1/collaboration/comments/{doc_id}",
+            json={"content": "这是一条评论", "parent_id": None},
+            headers=second_user["headers"],
+        )
+        if comment_resp.status_code in (200, 201):
+            resp = await client.delete(f"/api/v1/documents/{doc_id}", headers=auth_headers)
+            assert resp.status_code == 204
+        else:
+            pytest.skip(f"评论端点前置条件不满足：{comment_resp.status_code}")
+
+    async def test_delete_document_with_graph_edge(
+        self, client: AsyncClient, auth_headers: dict, owned_doc_id: str,
+        db_session: AsyncSession,
+    ):
+        """TC-DOC-029: 作为图谱节点 → 删除应清掉 knowledge_edges"""
+        import uuid
+        from app.models.knowledge_edge import KnowledgeEdge
+
+        # 创建一个目标文档作为边节点
+        target = await client.post("/api/v1/documents", json={
+            "title": "图谱目标节点", "content_type": "note",
+        }, headers=auth_headers)
+        target_id = target.json()["id"]
+
+        # 直接 ORM 插入一条边
+        edge = KnowledgeEdge(
+            id=uuid.uuid4(),
+            source_id=uuid.UUID(owned_doc_id),
+            target_id=uuid.UUID(target_id),
+            relation_type="related_to",
+            weight=1.0,
+        )
+        db_session.add(edge)
+        await db_session.commit()
+
+        # 删除 owned_doc_id
+        resp = await client.delete(f"/api/v1/documents/{owned_doc_id}", headers=auth_headers)
+        assert resp.status_code == 204
+
+    async def test_delete_document_with_child_promotes_to_root(
+        self, client: AsyncClient, auth_headers: dict
+    ):
+        """TC-DOC-030: 有子文档 → 父删后子文档提升为根"""
+        # 创建父 + 子
+        parent = await client.post("/api/v1/documents", json={
+            "title": "父文档", "content_type": "note",
+        }, headers=auth_headers)
+        parent_id = parent.json()["id"]
+        child = await client.post("/api/v1/documents", json={
+            "title": "子文档", "content_type": "note", "parent_id": parent_id,
+        }, headers=auth_headers)
+        child_id = child.json()["id"]
+
+        # 删父
+        resp = await client.delete(f"/api/v1/documents/{parent_id}", headers=auth_headers)
+        assert resp.status_code == 204
+
+        # 子文档应成为根
+        tree = (await client.get("/api/v1/documents/tree", headers=auth_headers)).json()
+        root_ids = [n["id"] for n in tree]
+        assert child_id in root_ids
+
+    async def test_delete_document_with_all_dependencies(
+        self, client: AsyncClient, auth_headers: dict, second_user: dict,
+        db_session: AsyncSession,
+    ):
+        """TC-DOC-031: 综合 — versions+shares+comments+favorites+views+edges+children 全清理"""
+        import uuid
+        from app.models.knowledge_edge import KnowledgeEdge
+
+        # 父文档
+        parent = await client.post("/api/v1/documents", json={
+            "title": "综合测试父", "content_type": "note",
+        }, headers=auth_headers)
+        parent_id = parent.json()["id"]
+
+        # 子文档
+        await client.post("/api/v1/documents", json={
+            "title": "综合测试子", "content_type": "note", "parent_id": parent_id,
+        }, headers=auth_headers)
+
+        # 编辑父 → 产生 version
+        await client.put(
+            f"/api/v1/documents/{parent_id}", json={"title": "已编辑父"},
+            headers=auth_headers,
+        )
+
+        # 浏览父 → 产生 view
+        await client.get(f"/api/v1/documents/{parent_id}", headers=auth_headers)
+
+        # 收藏父
+        await client.post(f"/api/v1/documents/{parent_id}/favorite", headers=auth_headers)
+
+        # 评论（user2 身份）
+        await client.post(
+            f"/api/v1/collaboration/comments/{parent_id}",
+            json={"content": "综合测试评论", "parent_id": None},
+            headers=second_user["headers"],
+        )
+
+        # 分享给 user2
+        await client.post("/api/v1/collaboration/shares", json={
+            "document_id": parent_id,
+            "shared_with": second_user["user_id"],
+            "permission": "view",
+        }, headers=auth_headers)
+
+        # 边
+        target = await client.post("/api/v1/documents", json={
+            "title": "综合测试目标", "content_type": "note",
+        }, headers=auth_headers)
+        target_id = target.json()["id"]
+        db_session.add(KnowledgeEdge(
+            id=uuid.uuid4(),
+            source_id=uuid.UUID(parent_id),
+            target_id=uuid.UUID(target_id),
+            relation_type="related_to",
+        ))
+        await db_session.commit()
+
+        # 删父 — 修复前 500
+        resp = await client.delete(f"/api/v1/documents/{parent_id}", headers=auth_headers)
+        assert resp.status_code == 204
+
+        # 验证 GET 404
+        get_resp = await client.get(f"/api/v1/documents/{parent_id}", headers=auth_headers)
+        assert get_resp.status_code == 404
+
+
+# ══════���═══════════════════════════════════════════════════════════════
 # 6. 文档列表（GET /api/v1/documents）
 # ══════════════════════════════════════════════════════════════════════
 

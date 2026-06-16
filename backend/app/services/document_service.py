@@ -4,8 +4,9 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload
 
-from app.models.collaboration import DocumentShare
+from app.models.collaboration import Comment, DocumentShare
 from app.models.document import Document, DocumentTag, DocumentVersion, DocumentView, Favorite
+from app.models.knowledge_edge import KnowledgeEdge
 from app.models.tag import Tag
 
 
@@ -185,18 +186,78 @@ async def update_document(db: AsyncSession, doc: Document, data: dict, editor_id
     return doc
 
 
-async def soft_delete_document(db: AsyncSession, doc: Document) -> None:
-    # 清理文档-标签关联并递减 usage_count
+async def hard_delete_document(db: AsyncSession, doc: Document) -> None:
+    """硬删除文档 + 清理 7 类依赖 + 子文档提升为根
+
+    必须显式清理所有引用 documents.id 的依赖行（ORM models 和 DB 迁移均未指定
+    ondelete 行为，PG 默认 NO ACTION 会导致 IntegrityError）。子文档的 parent_id
+    重置为 NULL，保留但不级联删除。
+    """
+    doc_id = doc.id
+
+    # 1) document_tags 关联 + 递减 usage_count
     link_result = await db.execute(
-        select(DocumentTag).where(DocumentTag.document_id == doc.id)
+        select(DocumentTag).where(DocumentTag.document_id == doc_id)
     )
-    links = link_result.scalars().all()
-    for link in links:
+    for link in link_result.scalars().all():
         tag = await db.get(Tag, link.tag_id)
         if tag and tag.usage_count > 0:
             tag.usage_count -= 1
         await db.delete(link)
 
+    # 2) document_versions（被编辑过的历史快照）
+    version_result = await db.execute(
+        select(DocumentVersion).where(DocumentVersion.document_id == doc_id)
+    )
+    for v in version_result.scalars().all():
+        await db.delete(v)
+
+    # 3) document_shares（分享记录 — 文档消失，分享也失效）
+    share_result = await db.execute(
+        select(DocumentShare).where(DocumentShare.document_id == doc_id)
+    )
+    for s in share_result.scalars().all():
+        await db.delete(s)
+
+    # 4) comments（评论 — 子评论 parent_id 置 NULL 后再删父评论链）
+    comment_result = await db.execute(
+        select(Comment).where(Comment.document_id == doc_id)
+    )
+    for c in comment_result.scalars().all():
+        c.parent_id = None
+        await db.delete(c)
+
+    # 5) favorites
+    fav_result = await db.execute(
+        select(Favorite).where(Favorite.document_id == doc_id)
+    )
+    for f in fav_result.scalars().all():
+        await db.delete(f)
+
+    # 6) document_views（浏览历史）
+    view_result = await db.execute(
+        select(DocumentView).where(DocumentView.document_id == doc_id)
+    )
+    for v in view_result.scalars().all():
+        await db.delete(v)
+
+    # 7) knowledge_edges（作为 source 或 target 都清掉 — 边从属于文档）
+    edge_result = await db.execute(
+        select(KnowledgeEdge).where(
+            or_(KnowledgeEdge.source_id == doc_id, KnowledgeEdge.target_id == doc_id)
+        )
+    )
+    for e in edge_result.scalars().all():
+        await db.delete(e)
+
+    # 8) 子文档提升为根节点（parent_id 置 NULL；不级联删子树）
+    child_result = await db.execute(
+        select(Document).where(Document.parent_id == doc_id)
+    )
+    for child in child_result.scalars().all():
+        child.parent_id = None
+
+    # 9) 最后删文档本体
     await db.delete(doc)
     await db.commit()
 

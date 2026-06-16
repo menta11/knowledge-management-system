@@ -261,7 +261,7 @@ async def delete_doc(
     doc = await document_service.get_document(db, doc_id)
     if not doc or doc.owner_id != current_user.id:
         raise HTTPException(status_code=404, detail="Document not found")
-    await document_service.soft_delete_document(db, doc)
+    await document_service.hard_delete_document(db, doc)
 
 
 @router.get("/{doc_id}/versions", response_model=list[VersionResponse])
