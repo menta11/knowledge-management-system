@@ -10,11 +10,41 @@
 | AI | ✅ | ✅ 27用例 | ✅ | ✅ 14用例 | — |
 | 图谱 | ✅ | ✅ 30用例 | ✅ | ✅ 15用例 | — |
 | 搜索 | ✅ | ✅ 25用例 | ✅ | ✅ 4用例 | — |
-| 协作 | ✅ | ⚠️ 待编写 | ✅ | ⚠️ 待规划 | — |
+| 协作 | ✅ | ✅ 33用例 | ✅ | ✅ 20用例 | — |
 | 设置 | ✅ | ✅ 26用例 | ✅ | ✅ 17用例 | — |
 | 收藏/最近 | ✅ | ✅（含文档模块） | ✅ | ✅ 6用例 | — |
 
-> 总计：后端 247 passed + 24 skipped · 前端 109 passed + 7 skipped · E2E 14 passed
+> 总计：后端 278 passed + 26 skipped · 前端 129 passed + 7 skipped · E2E 14 passed
+
+## 详细历史
+
+<details>
+<summary>2026-06-16 · 协作模块前后端测试（重构版 v2.0）</summary>
+
+### 后端测试（33 用例，31 pass + 2 skip）
+- 分享管理：POST/GET/PUT/DELETE /shares（8 用例 + 3 异常 + 1 skip）
+- 评论管理：GET/POST/PUT/DELETE /comments（8 用例 + 4 异常）
+- 权限校验：非所有者/admin 禁止分享/查看、view 不能评论、仅作者编辑/删除
+- 过期过滤：SQL UPDATE 直接改 `expires_at` 验证（freezegun 无法冻结 DB `func.now()`）
+- 子评论级联：删除父评论后子评论 `parent_id` 置 NULL
+- 发现 21 项设计文档 vs 实际代码差异，全部以代码为准
+
+### 前端测试（20 用例，全部 pass）
+- Shared.test.tsx：分享给我的页面加载 / 空状态 / 点击跳转 / 错误提示 / 总数显示
+- CommentsTab.test.tsx：评论列表嵌套 / 发送 / 回复 / 编辑 / 删除 / 空状态 / 错误提示
+- ShareTab.test.tsx：分享列表 / Modal + 用户搜索 / 提交分享 / 撤销 / 无权限 / 错误提示
+
+### 测试基础设施
+- msw-handlers.ts：新增 10 个 collaboration 相关 API handler
+- factories.ts：新增 `mockDocumentShare` / `mockComment` / `mockUserSearchResult`
+- CommentsTab 测试需 `useAuthStore.setState()` 初始化已登录用户
+
+### 文档
+- `backend/tests/collaboration/08-协作模块.md` — 后端测试文档 v2.0（21 项差异对齐）
+- `frontend/tests/collaboration/09-协作模块.md` — 前端测试文档 v2.0
+- 更新 testing.md / changelog.md / CLAUDE.md 测试统计
+
+</details>
 
 ## 关键修复记录
 

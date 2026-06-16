@@ -1,5 +1,5 @@
 import { http, HttpResponse } from 'msw';
-import { mockUser, mockDocument, mockDocumentListResponse, mockDocumentVersion, mockDocumentImportResponse, mockTag, mockProviderResponse, mockGraphData, mockGraphStats, mockKnowledgeEdge, mockGraphNode } from './factories';
+import { mockUser, mockDocument, mockDocumentListResponse, mockDocumentVersion, mockDocumentImportResponse, mockTag, mockProviderResponse, mockGraphData, mockGraphStats, mockKnowledgeEdge, mockGraphNode, mockDocumentShare, mockComment, mockUserSearchResult } from './factories';
 
 const BASE = '/api/v1';
 
@@ -415,6 +415,131 @@ export const handlers = [
       http.post(`${BASE}/auth/change-password`, () =>
         HttpResponse.json({ detail: '密码修改成功' })
       ),
+    ];
+  })(),
+
+  // ─── 协作 ──────────────────────────────────────
+
+  ...(() => {
+    const defaultShares = [
+      mockDocumentShare({ id: 'share-1', document_id: 'doc-shared-1', shared_with: 'u-1', shared_with_username: 'target_user', permission: 'edit' }),
+      mockDocumentShare({ id: 'share-2', document_id: 'doc-shared-2', shared_with: 'u-1', shared_with_username: 'another_user', permission: 'view' }),
+    ];
+    const defaultShareDocs = [
+      mockDocument({ id: 'doc-shared-1', title: '被分享的文档1', shared_by_username: 'alice', shared_permission: 'edit' }),
+      mockDocument({ id: 'doc-shared-2', title: '被分享的文档2', shared_by_username: 'bob', shared_permission: 'view' }),
+    ];
+    const defaultComments = [
+      mockComment({
+        id: 'comment-1', document_id: 'doc-1', content: '这是一条评论',
+        user: { id: 'u-1', username: 'testuser', avatar_url: null },
+        created_at: '2026-06-10T10:00:00Z',
+      }),
+      mockComment({
+        id: 'comment-2', document_id: 'doc-1', parent_id: 'comment-1', content: '这是回复',
+        user: { id: 'u-other', username: 'other_user', avatar_url: null },
+        created_at: '2026-06-10T10:05:00Z',
+      }),
+    ];
+    const defaultUsers = [
+      mockUserSearchResult({ id: 'u-search-1', username: 'alice' }),
+      mockUserSearchResult({ id: 'u-search-2', username: 'bob' }),
+    ];
+
+    return [
+      // 分享给我的文档列表
+      http.get(`${BASE}/collaboration/shares/shared-with-me`, () =>
+        HttpResponse.json(mockDocumentListResponse({
+          total: defaultShareDocs.length,
+          items: defaultShareDocs,
+        }))
+      ),
+
+      // 用户搜索
+      http.get(`${BASE}/auth/users/search`, ({ request }) => {
+        const url = new URL(request.url);
+        const q = (url.searchParams.get('q') || '').toLowerCase();
+        const filtered = q
+          ? defaultUsers.filter((u) => u.username.toLowerCase().includes(q))
+          : defaultUsers;
+        return HttpResponse.json(filtered);
+      }),
+
+      // 创建分享
+      http.post(`${BASE}/collaboration/shares`, async ({ request }) => {
+        const body = await request.json() as Record<string, unknown>;
+        return HttpResponse.json(mockDocumentShare({
+          id: `share-${defaultShares.length + 1}`,
+          document_id: body.document_id as string,
+          shared_with: body.shared_with as string,
+          permission: body.permission as DocumentShare['permission'],
+          expires_at: (body.expires_at as string) || null,
+        }), { status: 201 });
+      }),
+
+      // 文档分享列表
+      http.get(`${BASE}/collaboration/shares/document/:docId`, () =>
+        HttpResponse.json([...defaultShares])
+      ),
+
+      // 修改分享
+      http.put(`${BASE}/collaboration/shares/:id`, async ({ params, request }) => {
+        const { id } = params;
+        const body = await request.json() as Record<string, unknown>;
+        const idx = defaultShares.findIndex((s) => s.id === id);
+        if (idx === -1) return HttpResponse.json({ detail: 'Share not found' }, { status: 404 });
+        defaultShares[idx] = { ...defaultShares[idx], ...body } as DocumentShare;
+        return HttpResponse.json(defaultShares[idx]);
+      }),
+
+      // 取消分享
+      http.delete(`${BASE}/collaboration/shares/:id`, ({ params }) => {
+        const { id } = params;
+        const idx = defaultShares.findIndex((s) => s.id === id);
+        if (idx === -1) return HttpResponse.json({ detail: 'Share not found' }, { status: 404 });
+        defaultShares.splice(idx, 1);
+        return new HttpResponse(null, { status: 204 });
+      }),
+
+      // 文档评论列表（嵌套结构）
+      http.get(`${BASE}/collaboration/comments/:docId`, () =>
+        HttpResponse.json([...defaultComments])
+      ),
+
+      // 添加评论
+      http.post(`${BASE}/collaboration/comments`, async ({ request }) => {
+        const body = await request.json() as { document_id: string; content: string; parent_id?: string };
+        return HttpResponse.json(mockComment({
+          id: `comment-${defaultComments.length + 1}`,
+          document_id: body.document_id,
+          content: body.content,
+          parent_id: body.parent_id || null,
+          created_at: new Date().toISOString(),
+        }), { status: 201 });
+      }),
+
+      // 编辑评论
+      http.put(`${BASE}/collaboration/comments/:id`, async ({ params, request }) => {
+        const { id } = params;
+        const body = await request.json() as { content: string };
+        const idx = defaultComments.findIndex((c) => c.id === id);
+        if (idx === -1) return HttpResponse.json({ detail: 'Comment not found' }, { status: 404 });
+        defaultComments[idx] = {
+          ...defaultComments[idx],
+          content: body.content,
+          updated_at: new Date().toISOString(),
+        };
+        return HttpResponse.json(defaultComments[idx]);
+      }),
+
+      // 删除评论
+      http.delete(`${BASE}/collaboration/comments/:id`, ({ params }) => {
+        const { id } = params;
+        const idx = defaultComments.findIndex((c) => c.id === id);
+        if (idx === -1) return HttpResponse.json({ detail: 'Comment not found' }, { status: 404 });
+        defaultComments.splice(idx, 1);
+        return new HttpResponse(null, { status: 204 });
+      }),
     ];
   })(),
 ];
