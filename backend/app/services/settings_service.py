@@ -31,14 +31,16 @@ def _provider_to_response(provider: AIProvider) -> dict:
     }
 
 
-async def list_providers(db: AsyncSession) -> list[dict]:
-    result = await db.execute(select(AIProvider))
+async def list_providers(db: AsyncSession, user_id: uuid.UUID) -> list[dict]:
+    result = await db.execute(
+        select(AIProvider).where(AIProvider.user_id == user_id)
+    )
     providers = result.scalars().all()
     return [_provider_to_response(p) for p in providers]
 
 
-async def create_provider(db: AsyncSession, data: dict) -> dict:
-    provider = AIProvider(**data)
+async def create_provider(db: AsyncSession, user_id: uuid.UUID, data: dict) -> dict:
+    provider = AIProvider(user_id=user_id, **data)
     db.add(provider)
     await db.commit()
     await db.refresh(provider)
@@ -51,6 +53,7 @@ async def update_provider(db: AsyncSession, provider: AIProvider, data: dict) ->
         result = await db.execute(
             select(AIProvider).where(
                 AIProvider.is_chat_enabled == True,   # noqa: E712
+                AIProvider.user_id == provider.user_id,
                 AIProvider.id != provider.id,
             )
         )
@@ -61,6 +64,7 @@ async def update_provider(db: AsyncSession, provider: AIProvider, data: dict) ->
         result = await db.execute(
             select(AIProvider).where(
                 AIProvider.is_embedding_enabled == True,   # noqa: E712
+                AIProvider.user_id == provider.user_id,
                 AIProvider.id != provider.id,
             )
         )
@@ -146,6 +150,7 @@ async def fetch_models(db: AsyncSession, provider_id: uuid.UUID) -> list[dict]:
         else:
             db.add(AIProviderModel(
                 provider_id=provider_id,
+                user_id=provider.user_id,
                 model_id=m["model_id"],
                 display_name=m.get("display_name", m["model_id"]),
                 model_type=m.get("model_type", "chat"),
