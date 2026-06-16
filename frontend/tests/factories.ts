@@ -1,4 +1,5 @@
 import type { User, Document, Tag, DocumentVersion, DocumentImportResponse, ProviderResponse } from '../src/types';
+import type { DocumentShare, Comment, UserSearchResult } from '../src/types/collaboration';
 import type { GraphNode, KnowledgeEdge, GraphData, GraphStats } from '../src/types/graph';
 
 // ─── 用户 ────────────────────────────────────────
@@ -228,6 +229,61 @@ export function mockGraphStats(overrides?: Partial<GraphStats>): GraphStats {
     node_count: 2,
     edge_count: 1,
     density: 0.5,
+    ...overrides,
+  };
+}
+
+// ─── 协作（分享 / 评论） ─────────────────────────
+
+/**
+ * 创建模拟 DocumentShare
+ */
+export function mockDocumentShare(overrides?: Partial<DocumentShare>): DocumentShare {
+  return {
+    id: 'share-1',
+    document_id: 'doc-1',
+    shared_by: 'u-1',
+    shared_with: 'u-2',
+    permission: 'view',
+    document_title: '协作测试文档',
+    shared_by_username: 'owner_user',
+    shared_with_username: 'target_user',
+    expires_at: null,
+    created_at: '2026-06-10T10:00:00Z',
+    ...overrides,
+  };
+}
+
+/**
+ * 创建模拟 Comment（含 user 嵌套对象 + 默认空 replies）
+ */
+export function mockComment(overrides?: Partial<Comment>): Comment {
+  return {
+    id: 'comment-1',
+    document_id: 'doc-1',
+    user_id: 'u-1',
+    parent_id: null,
+    content: '测试评论内容',
+    user: {
+      id: 'u-1',
+      username: 'commenter',
+      avatar_url: null,
+    },
+    created_at: '2026-06-10T10:00:00Z',
+    updated_at: null,
+    replies: [],
+    ...overrides,
+  };
+}
+
+/**
+ * 创建模拟用户搜索结果
+ */
+export function mockUserSearchResult(overrides?: Partial<UserSearchResult>): UserSearchResult {
+  return {
+    id: 'u-search-1',
+    username: 'searched_user',
+    avatar_url: null,
     ...overrides,
   };
 }

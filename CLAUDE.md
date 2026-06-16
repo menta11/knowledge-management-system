@@ -127,9 +127,9 @@ knowledge-management-system/
 
 **前端：** 路由 + 布局 + 9 个业务页 + AI 对话面板 + 知识图谱 + 暗色模式 + 文档编辑器（Tiptap）+ 分享管理 + 嵌套评论 + 权限横幅 + DocCard 分享标记
 
-**测试：** 后端 247 passed + 24 skipped · 前端 109 passed + 7 skipped · E2E 14 passed
+**测试：** 后端 278 passed + 26 skipped · 前端 129 passed + 7 skipped · E2E 14 passed
 
-> 协作模块测试待编写。完整历史见 [docs/reference/changelog.md](docs/reference/changelog.md)。
+> 完整历史见 [docs/reference/changelog.md](docs/reference/changelog.md)。
 
 ## 待实现功能
 
@@ -138,7 +138,6 @@ knowledge-management-system/
 - **密码复杂度校验**：`RegisterRequest` / `ChangePasswordRequest` 无校验（≥ 8 位 + 大小写 + 数字 + 特殊字符）
 - **用户名格式校验**：`RegisterRequest` 无校验（3-50 字符 + 字母数字下划线）
 - **refresh Token 轮转**：当前无 Token 轮转/黑名单机制
-- **协作模块测试**：后端 + 前端
 
 ## 开发约定
 

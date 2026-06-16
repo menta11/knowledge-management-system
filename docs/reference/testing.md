@@ -13,7 +13,7 @@
 | 设置 | 26（24 passed + 2 skipped） | ✅ `tests/settings/` |
 | 图谱 | 30（27 passed + 3 skipped） | ✅ `tests/graph/` |
 | 搜索 | 25（23 passed + 2 skipped） | ✅ `tests/search/` |
-| 协作 | ⚠️ 待编写 | — |
+| 协作 | 33（31 passed + 2 skipped） | ✅ `tests/collaboration/` |
 
 ### 前端单元测试
 
@@ -27,6 +27,7 @@
 | 设置 | 17（15 passed + 2 skip） | ✅ `tests/settings/` |
 | 知识图谱 | 15（12 passed + 3 skip） | ✅ `tests/graph/` |
 | 搜索 | 4 passed | ✅ `tests/search/` |
+| 协作 | 20 passed | ✅ `tests/collaboration/` |
 
 ### E2E 测试（Playwright）
 
@@ -70,10 +71,14 @@ backend/tests/
 │   ├── conftest.py          # 设置专属 fixture
 │   ├── test_settings.py     # Provider CRUD + 互斥 + 连接测试 + 模型获取 + 用户隔离（26 用例）
 │   └── 06-设置模块.md        # 测试文档 v2.0
-└── search/                  # 搜索模块 ✅
-    ├── conftest.py          # 搜索专属 fixture
-    ├── test_search.py       # 全文搜索 + 语义 + 补全 + 最近访问（25 用例）
-    └── 07-搜索模块.md        # 测试文档 v2.0
+├── search/                  # 搜索模块 ✅
+│   ├── conftest.py          # 搜索专属 fixture
+│   ├── test_search.py       # 全文搜索 + 语义 + 补全 + 最近访问（25 用例）
+│   └── 07-搜索模块.md        # 测试文档 v2.0
+└── collaboration/           # 协作模块 ✅
+    ├── conftest.py          # 协作专属 fixture（多用户 + 分享 + 评论）
+    ├── test_collaboration.py # 分享管理 + 评论管理（33 用例，31 pass + 2 skip）
+    └── 08-协作模块.md        # 测试文档 v2.0
 ```
 
 ### 前端 `frontend/tests/`
@@ -84,7 +89,7 @@ frontend/tests/
 ├── msw-handlers.ts          # MSW 默认 API handlers（认证 + 文档 + 标签 + AI + 图谱）
 ├── msw-server.ts            # MSW server 实例
 ├── test-utils.tsx           # renderWithProviders / renderWithRoutes / renderWithRouteMatch
-├── factories.ts             # 测试数据工厂（用户 + 文档 + 标签 + 版本 + 导入响应）
+├── factories.ts             # 测试数据工厂（用户 + 文档 + 标签 + 版本 + 导入响应 + 分享 + 评论）
 ├── auth/                    # 登录注册 ✅
 │   ├── 01-登录注册.md        # 测试文档 v2.0
 │   ├── Login.test.tsx       # 6 用例
@@ -112,9 +117,14 @@ frontend/tests/
 │   ├── KnowledgeGraph.test.tsx   # 图谱页面（7 用例 + 2 skip）
 │   ├── CreateEdgeModal.test.tsx  # 创建关联弹窗（2 用例）
 │   └── ManageEdgesModal.test.tsx # 管理关联弹窗（2 用例 + 1 skip）
-└── search/                  # 搜索 API ✅
-    ├── 08-搜索.md            # 测试文档 v2.0
-    └── Search.test.tsx      # semantic + suggestions API 集成
+├── search/                  # 搜索 API ✅
+│   ├── 08-搜索.md            # 测试文档 v2.0
+│   └── Search.test.tsx      # semantic + suggestions API 集成
+└── collaboration/           # 协作模块 ✅
+    ├── 09-协作模块.md        # 测试文档 v2.0
+    ├── Shared.test.tsx      # 分享给我的页面（5 用例）
+    ├── CommentsTab.test.tsx # 评论 Tab 组件（8 用例）
+    └── ShareTab.test.tsx    # 分享 Tab 组件（7 用例）
 ```
 
 ### E2E `frontend/e2e/`
