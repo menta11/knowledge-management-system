@@ -38,9 +38,12 @@ logs/
 *.log
 npm-debug.log*
 
-# Test coverage
+# Test
 coverage/
 .nyc_output/
+.pytest_cache/
+playwright-report/
+test-results/
 
 # Superpowers brainstorming
 .superpowers/
